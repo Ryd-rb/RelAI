@@ -33,6 +33,79 @@ fn intake(actions: Value, end: usize) -> Value {
         json!([{"start":0,"end":end,"attachment":null,"disposition":"Answer the request."}]);
     e
 }
+
+#[test]
+fn an_early_answer_does_not_block_a_later_answer_and_legacy_results_recover() {
+    for legacy in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("project");
+        fs::create_dir(&root).unwrap();
+        let data = temp.path().join("db");
+        let mut app = App::open(&bundle(), &data).unwrap();
+        let project = app.invoke("open_project", json!({"root":root})).unwrap()["id"].clone();
+        app.invoke(
+            "submit",
+            json!({"project":project,"key":"answer","text":"Help"}),
+        )
+        .unwrap();
+        let first = next(&mut app);
+        let store = rusqlite::Connection::open(data.join("state.sqlite3")).unwrap();
+        store.execute("INSERT INTO questions(id,request,revision,session,role,body) SELECT 'pending',request,revision,session,role,'{}' FROM jobs WHERE id=?", [first["job"].as_str().unwrap()]).unwrap();
+        deliver(
+            &mut app,
+            &first,
+            intake(json!([result("final", "The first answer.")]), 4),
+        )
+        .unwrap();
+        let action: String = store
+            .query_row(
+                "SELECT id FROM actions WHERE state='deferred_final'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            app.invoke("poll", Value::Null).unwrap().is_null(),
+            "The question must still block publication"
+        );
+        store
+            .execute(
+                "UPDATE questions SET state='answered' WHERE id='pending'",
+                [],
+            )
+            .unwrap();
+        let expected = if legacy {
+            store
+                .execute(
+                    "DELETE FROM files WHERE path=?",
+                    [format!("actions/{action}/RESULT-{action}.json")],
+                )
+                .unwrap();
+            store
+                .execute("UPDATE actions SET state='held' WHERE id=?", [&action])
+                .unwrap();
+            store.execute("INSERT INTO events(project,kind,payload) SELECT j.project,'Action held',json_object('request',j.request,'action',a.id,'reason','Outstanding work needs to finish first.') FROM actions a JOIN jobs j ON j.id=a.job WHERE a.id=?", [&action]).unwrap();
+            drop(app);
+            app = App::open(&bundle(), &data).unwrap();
+            "The first answer."
+        } else {
+            store.execute("INSERT INTO jobs(id,project,request,revision,session,role,kind,input) SELECT 'later-job',project,request,revision,session,role,'message','{}' FROM jobs WHERE id=?", [first["job"].as_str().unwrap()]).unwrap();
+            let later = next(&mut app);
+            assert_eq!(later["job"], "later-job");
+            deliver(
+                &mut app,
+                &later,
+                envelope(json!([result("final", "The updated answer.")])),
+            )
+            .unwrap();
+            "The updated answer."
+        };
+        assert_eq!(app.invoke("poll", Value::Null).unwrap()["local"], "seal");
+        let findings: String = store.query_row("SELECT a.payload->>'$.findings' FROM finals f JOIN actions a ON a.id=f.action WHERE f.released=1", [], |r| r.get(0)).unwrap();
+        assert_eq!(findings, expected);
+    }
+}
+
 #[test]
 fn submission_recovery_retries_and_single_improvement() {
     let t = tempfile::tempdir().unwrap();

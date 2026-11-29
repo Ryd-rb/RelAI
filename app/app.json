@@ -60,6 +60,7 @@
     "builtin_operations.json",
     "builtin_tools.json",
     "chat_history.sql",
+    "chat_agent_activity.sql",
     "chat_preview.sql",
     "chat_patch_controls.sql",
     "chat_patch_tool.json",

@@ -137,7 +137,36 @@ async fn work(app: Arc<Mutex<App>>, changed: Option<std::sync::mpsc::Sender<Valu
                         notify(&changed);
                         return;
                     }
-                    let result = transport::exchange(&v["transport"], &config).await;
+                    let exchange =
+                        transport::exchange_with_progress(&v["transport"], &config, |summary| {
+                            let mut app = app.lock().unwrap();
+                            let before = app.change_count();
+                            if let Err(error) = app.invoke(
+                                "model_progress",
+                                json!({
+                                    "job": v["job"], "attempt": v["attempt"], "summary": summary,
+                                }),
+                            ) {
+                                eprintln!("Provider progress: {error:#}");
+                            }
+                            if before != app.change_count() {
+                                notify(&changed);
+                            }
+                        });
+                    tokio::pin!(exchange);
+                    let pulse_period = Duration::from_secs(15);
+                    let mut pulse = tokio::time::interval_at(
+                        tokio::time::Instant::now() + pulse_period,
+                        pulse_period,
+                    );
+                    pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                    let result = loop {
+                        tokio::select! {
+                            biased;
+                            result = &mut exchange => break result,
+                            _ = pulse.tick(), if changed.is_some() => notify(&changed),
+                        }
+                    };
                     let payload = match result {
                         Ok(body) => json!({"job":v["job"],"attempt":v["attempt"],"response":body}),
                         Err(e) => {

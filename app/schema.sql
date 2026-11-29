@@ -25,12 +25,14 @@ CREATE INDEX IF NOT EXISTS queue ON jobs(state,role,session);
 CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,job TEXT NOT NULL REFERENCES jobs,started INTEGER NOT NULL DEFAULT(unixepoch()),ended INTEGER,state TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS jobs_by_request ON jobs(request);
 CREATE INDEX IF NOT EXISTS attempts_by_job ON attempts(job);
+CREATE TABLE IF NOT EXISTS model_updates(attempt TEXT PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,summary TEXT NOT NULL);
 CREATE VIEW IF NOT EXISTS model_delivery_limits AS
  SELECT j.id AS job,
    j.kind<>'tool' AND (SELECT count(*) FROM attempts a WHERE a.job=j.id)>=3 AS job_exhausted,
    j.kind<>'tool' AND (SELECT count(*) FROM attempts a JOIN jobs owner ON owner.id=a.job WHERE owner.request=j.request)>=64 AS request_exhausted
  FROM jobs j;
 CREATE TABLE IF NOT EXISTS actions(id TEXT PRIMARY KEY,job TEXT NOT NULL REFERENCES jobs,kind TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS pending_final_actions ON actions(state) WHERE kind='RESULT' AND state IN ('awaiting_acceptance','deferred_final');
 CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,request TEXT NOT NULL REFERENCES requests,revision INTEGER NOT NULL,fan TEXT NOT NULL,parent TEXT,role TEXT NOT NULL,task TEXT NOT NULL,report TEXT,accepted TEXT);
 CREATE TABLE IF NOT EXISTS reviews(id TEXT PRIMARY KEY,request TEXT NOT NULL REFERENCES requests,revision INTEGER NOT NULL,fan TEXT NOT NULL,signature TEXT NOT NULL,job TEXT NOT NULL,UNIQUE(fan,revision,signature));
 CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY,request TEXT NOT NULL REFERENCES requests,revision INTEGER NOT NULL,session TEXT NOT NULL,role TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'open');
@@ -180,3 +182,15 @@ SELECT request,revision FROM jobs WHERE state NOT IN ('accepted','superseded','c
 UNION ALL SELECT request,revision FROM branches WHERE accepted IS NULL
 UNION ALL SELECT request,revision FROM questions WHERE state!='answered'
 UNION ALL SELECT j.request,j.revision FROM actions a JOIN jobs j ON j.id=a.job WHERE a.state='held';
+
+-- Early ordinary answers from older builds were permanently blocking their own replacements.
+UPDATE actions SET state='deferred_final'
+WHERE state='held' AND kind='RESULT' AND payload->>'$.result_kind'='final'
+  AND EXISTS (SELECT 1 FROM jobs j JOIN requests r ON r.id=j.request AND r.project=j.project
+      JOIN projects p ON p.id=j.project AND p.discriminator=j.session
+    WHERE j.id=actions.job AND j.role='discriminator' AND j.kind IN ('intake','message')
+      AND r.state='open' AND r.revision=j.revision
+      AND NOT EXISTS (SELECT 1 FROM branches b WHERE b.request=r.id AND b.revision=r.revision)
+      AND EXISTS (SELECT 1 FROM events e WHERE e.project=j.project AND e.kind='Action held'
+        AND e.payload->>'$.request'=r.id AND e.payload->>'$.action'=actions.id
+        AND e.payload->>'$.reason'='Outstanding work needs to finish first.'));

@@ -27,6 +27,159 @@ fn status(app: &mut App, project: &Value) -> Option<String> {
 }
 
 #[test]
+fn chat_tracks_each_worker_and_retains_scoped_activity_after_stopping() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("project");
+    let other = temp.path().join("other");
+    fs::create_dir(&root).unwrap();
+    fs::create_dir(&other).unwrap();
+    let data = temp.path().join("state");
+    let mut app = App::open(&bundle(), &data).unwrap();
+    let project = app.invoke("open_project", json!({"root":root})).unwrap()["id"].clone();
+    let foreign = app.invoke("open_project", json!({"root":other})).unwrap()["id"].clone();
+    let prompt = "Trace and review.";
+    let request = app
+        .invoke(
+            "submit",
+            json!({"project":project,"key":"fan","text":prompt}),
+        )
+        .unwrap()["request"]
+        .clone();
+    let model = |app: &mut App| {
+        let seal = app.invoke("poll", Value::Null).unwrap();
+        assert_eq!(seal["local"], "seal");
+        app.invoke("seal", seal).unwrap();
+        app.invoke("poll", Value::Null).unwrap()
+    };
+    let receive = |app: &mut App, job: &Value, response: Value| {
+        app.invoke(
+            "receive",
+            json!({"job":job["job"],"attempt":job["attempt"],
+             "response":{"message":{"params":{"item":{"text":response.to_string()}}}}}),
+        )
+        .unwrap();
+    };
+    let first = model(&mut app);
+    let task = |role, assignment| {
+        json!({"type":"TASK","summary":assignment,"assignment":assignment,
+        "role":role,"deliverable":"A report","criterion":"Show what was checked",
+        "constraints":[],"skills":[],"targets":[],"attachments":[],"prerequisites":[],"sources":[]})
+    };
+    receive(
+        &mut app,
+        &first,
+        json!({"version":1,"next":"wait_for",
+        "actions":[task("investigator","Trace callers."),task("reviewer","Inspect changes.")],
+        "dispositions":[{"start":0,"end":prompt.len(),"attachment":null,"disposition":"Delegate both checks."}]}),
+    );
+    let investigator = model(&mut app);
+    let update = json!({"job":investigator["job"],"attempt":investigator["attempt"],"summary":"Tracing callers in the project."});
+    let before = app.change_count();
+    app.invoke(
+        "model_progress",
+        json!({"job":investigator["job"],"attempt":first["attempt"],"summary":"Wrong attempt"}),
+    )
+    .unwrap();
+    assert_eq!(app.change_count(), before);
+    app.invoke("model_progress", update.clone()).unwrap();
+    let after = app.change_count();
+    assert!(after > before);
+    app.invoke("model_progress", update.clone()).unwrap();
+    assert_eq!(app.change_count(), after);
+    let db = rusqlite::Connection::open(data.join("state.sqlite3")).unwrap();
+    db.execute(
+        "UPDATE attempts SET started=unixepoch()-32 WHERE id=?",
+        [investigator["attempt"].as_str().unwrap()],
+    )
+    .unwrap();
+
+    let render = |app: &mut App, project: &Value, state: Value| {
+        let view = app.invoke("dashboard", json!({"project":project})).unwrap();
+        app.invoke("desktop_frame", json!({"view":view,"state":state}))
+            .unwrap()["controls"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let active = render(&mut app, &project, json!({}));
+    let monitor = active
+        .iter()
+        .find(|c| c["label"] == "Agent activity")
+        .unwrap();
+    assert_eq!(monitor["expanded"], true);
+    assert!(active.iter().any(
+        |c| c["label"] == "Investigator · Waiting for model · 30s elapsed"
+            && c["value"] == "Trace callers.\nTracing callers in the project."
+    ));
+    assert!(
+        active
+            .iter()
+            .any(|c| c["label"] == "Reviewer · Queued" && c["value"] == "Inspect changes.")
+    );
+    assert!(
+        !render(&mut app, &foreign, json!({}))
+            .iter()
+            .any(|c| c["label"] == "Agent activity")
+    );
+    let collapsed = app
+        .invoke(
+            "desktop_event",
+            json!({"project":project,"state":{},"event":monitor["event"]}),
+        )
+        .unwrap();
+    assert!(
+        !render(&mut app, &project, collapsed["state"].clone())
+            .iter()
+            .any(|c| c["label"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("Investigator"))
+    );
+
+    receive(
+        &mut app,
+        &investigator,
+        json!({"version":1,"next":"complete_when","actions":[{"type":"RESULT",
+        "summary":"Checked two callers.","result_kind":"report","findings":"Both callers checked.",
+        "evidence":[],"outcome":null}]}),
+    );
+    assert!(
+        render(&mut app, &project, json!({}))
+            .iter()
+            .any(|c| c["label"] == "Investigator · Report ready")
+    );
+    app.invoke(
+        "control",
+        json!({"project":project,"op":"stop","request":request}),
+    )
+    .unwrap();
+    let before = app.change_count();
+    app.invoke("model_progress", update).unwrap();
+    assert_eq!(app.change_count(), before);
+    let closed = render(&mut app, &project, json!({}));
+    let closed_monitor = closed
+        .iter()
+        .find(|c| c["label"] == "Agent activity")
+        .unwrap();
+    assert_eq!(closed_monitor["id"], monitor["id"]);
+    assert_eq!(closed_monitor["expanded"], false);
+    let opened = app
+        .invoke(
+            "desktop_event",
+            json!({"project":project,"state":{},"event":closed_monitor["event"]}),
+        )
+        .unwrap();
+    let history = render(&mut app, &project, opened["state"].clone());
+    assert!(history.iter().any(|c| {
+        c["label"] == "Investigator · Stopped"
+            && c["value"]
+                .as_str()
+                .unwrap()
+                .contains("Checked two callers.")
+    }));
+}
+
+#[test]
 fn delivery_controls_enforce_model_budgets_without_blocking_local_tools() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");

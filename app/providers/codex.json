@@ -61,7 +61,7 @@
           "dynamicTools": [],
           "multiAgentMode": "explicitRequestOnly",
           "baseInstructions": "$1",
-          "developerInstructions": "Only return the required JSON. Do not call Codex tools.",
+          "developerInstructions": "Return one final JSON envelope matching the required schema. For longer turns, use brief public commentary to summarize what you are checking or what you found. Do not share private reasoning or call Codex tools.",
           "config": {
             "features.shell_tool": false,
             "features.unified_exec": false,

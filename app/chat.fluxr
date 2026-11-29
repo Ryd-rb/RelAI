@@ -51,13 +51,12 @@ fn chat_destination 3 pid uint draft uint suggested uint uint do 3 frozen uint b
 fn activity_panel 0 uint do 0  1
   ret call decode 1 call str 1 @text r#"{"type":"journal","section":"activity"}"#
 
-fn chat_message 6 state uint pid uint row uint base uint target uint emptydraft uint uint do 11 groupval uint selected bool choices uint interaction uint speaker uint roleval uint body uint action uint reqid uint discard uint i int 27
+fn chat_message 6 state uint pid uint row uint base uint target uint emptydraft uint uint do 10 groupval uint selected bool choices uint interaction uint speaker uint roleval uint body uint action uint discard uint i int 26
   set interaction call key 2 row call str 1 utf8 "interaction"
-  set reqid call key 2 row call str 1 utf8 "request"
   if call same 2 call key 2 row call str 1 utf8 "kind" call str 1 utf8 "Patch proposed" 3
     set discard call chat_patch_card 3 state pid call key 2 row call str 1 utf8 "effect"
     if call same 2 call key 2 row call str 1 utf8 "request_tail" call integer 1 1 1
-      set discard call chat_request_options 4 state pid base reqid
+      set discard call chat_request_tail 4 state pid base row
     0
     ret 0u
   0
@@ -116,8 +115,40 @@ fn chat_message 6 state uint pid uint row uint base uint target uint emptydraft 
     set discard call ui_button 4 call cat 2 call cat 2 base call str 1 utf8 "/" call str 1 utf8 "follow" call str 1 utf8 "Follow up" call shape 2 call str 1 utf8 "{\"action\":\"nav\",\"patch\":\"$0\"}" call append 2 call arr 0 call shape 2 call str 1 utf8 "{\"view\":\"relay\",\"reply\":null,\"steer\":null,\"follow\":\"$0\",\"fresh\":null}" call append 2 call arr 0 action call shape 2 call str 1 utf8 "{\"role\":\"quiet\",\"width\":105}" call arr 0
   0
   if call same 2 call key 2 row call str 1 utf8 "request_tail" call integer 1 1 1
+    set discard call chat_request_tail 4 state pid base row
+  0
+  ret 0u
+
+fn chat_request_tail 4 state uint pid uint base uint row uint uint do 2 reqid uint discard uint 3
+  set reqid call key 2 row call str 1 utf8 "request"
+  if call same 2 call key 2 row call str 1 utf8 "state" call str 1 utf8 "open" 1
     set discard call chat_request_options 4 state pid base reqid
   0
+  ret call chat_agent_activity 3 state pid reqid
+
+fn chat_agent_activity 3 state uint pid uint reqid uint uint do 7 rows uint keyval uint groupval uint expanded uint item uint discard uint i int 11
+  set rows call query 2 call asset 1 call str 1 utf8 "chat_agent_activity.sql" @build append 1 2 call arr 0 reqid pid
+  if eq 0 call size 1 rows 1
+    ret 0u
+  0
+  set keyval call cat 2 call cat 2 call cat 2 pid call str 1 utf8 "/chat/requests/" reqid call str 1 utf8 "/agent-activity"
+  set groupval call shape 2 call str 1 @text r#"{"section":"$0"}"# call append 2 call arr 0 keyval
+  set expanded call ui_default 2 call key 2 call key 2 state call str 1 utf8 "folds" keyval call decode 1 call str 1 utf8 "true"
+  if and call same 2 call key 2 call key 2 state call str 1 utf8 "folds" keyval 0u not call same 2 call key 2 call nth 2 rows 0 call str 1 utf8 "live" call integer 1 1 1
+    set expanded call decode 1 call str 1 utf8 "false"
+  0
+  set discard call ui_emit 1 call ui_merge 2 groupval call shape 2 call str 1 @text r#"{"id":"$0","kind":"button","label":"Agent activity","role":"quiet","expanded":"$1","event":{"action":"fold","key":"$0","expanded":"$1"}}"# @build append 1 2 call arr 0 keyval expanded
+  if not call same 2 expanded call decode 1 call str 1 utf8 "true" 1
+    ret 0u
+  0
+  set i 0
+  while lt i call size 1 rows 3
+    set item call nth 2 rows i
+    set discard call ui_emit 1 call ui_merge 2 groupval call shape 2 call str 1 @text r#"{"id":"$0","kind":"detail","role":"body","label":"$1","value":"$2","caption":true}"# @build append 1 3 call arr 0
+      call cat 2 call cat 2 keyval call str 1 utf8 "/" call key 2 item call str 1 utf8 "session"
+      call cat 2 call cat 2 call key 2 item call str 1 utf8 "name" call str 1 utf8 " · " call key 2 item call str 1 utf8 "status"
+      call key 2 item call str 1 utf8 "detail"
+    next i
   ret 0u
 
 fn chat_request_options 4 state uint pid uint base uint reqid uint uint do 8 keyval uint groupval uint jobsval uint expanded uint progress uint item uint discard uint i int 12

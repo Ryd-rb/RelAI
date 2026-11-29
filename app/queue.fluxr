@@ -1,5 +1,18 @@
 fluxr 1
 
+pub model_progress 1 arg uint uint do 0 1
+  ret call query 2 call str 1 @text r#"
+    INSERT INTO model_updates(attempt,summary)
+    SELECT a.id,substr(single_line(CASE WHEN typeof(?3)='text' THEN ?3 ELSE '' END),1,512)
+    FROM attempts a JOIN jobs j ON j.id=a.job AND j.attempt=a.id
+    JOIN requests r ON r.id=j.request AND r.project=j.project AND r.revision=j.revision
+    WHERE j.id=?1 AND a.id=?2 AND j.state='running' AND a.state='sending'
+      AND (r.state='open' OR (r.state='completed' AND j.role='workflow_improver'))
+      AND length(single_line(CASE WHEN typeof(?3)='text' THEN ?3 ELSE '' END))>0
+    ON CONFLICT(attempt) DO UPDATE SET summary=excluded.summary
+    WHERE model_updates.summary<>excluded.summary
+  "# @build append 1 3 call arr 0 call key 2 arg call str 1 utf8 "job" call key 2 arg call str 1 utf8 "attempt" call key 2 arg call str 1 utf8 "summary"
+
 pub hold 1 arg uint uint do 2 j uint discard uint 6
   set j call nth 2 call query 2 call str 1 utf8 "SELECT project,request,state,attempt FROM jobs WHERE id=?" call append 2 call arr 0 call key 2 arg call str 1 utf8 "job" 0
   set discard call query 2 call str 1 utf8 "UPDATE attempts SET state=CASE WHEN ?2 THEN 'rejected' ELSE 'uncertain' END,ended=unixepoch() WHERE id=?1 AND state='sending'" call append 2 call append 2 call arr 0 call key 2 arg call str 1 utf8 "attempt" call key 2 arg call str 1 utf8 "body_received"

@@ -126,7 +126,7 @@ pub desktop_event 1 arg uint uint do 15 state uint pid uint event uint inputval 
   0
   if call same 2 actionval call str 1 utf8 "fold" 3
     set keyval call key 2 event call str 1 utf8 "key"
-    if call same 2 call key 2 call key 2 state call str 1 utf8 "folds" keyval call decode 1 call str 1 utf8 "true" 1
+    if call same 2 call ui_default 2 call key 2 call key 2 state call str 1 utf8 "folds" keyval call key 2 event call str 1 utf8 "expanded" call decode 1 call str 1 utf8 "true" 1
       set state call ui_set_map 4 state call str 1 utf8 "folds" keyval call decode 1 call str 1 utf8 "false"
     1
       set state call ui_set_map 4 state call str 1 utf8 "folds" keyval call decode 1 call str 1 utf8 "true"

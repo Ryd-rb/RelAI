@@ -40,11 +40,14 @@ fn record_action 4 j uint aid uint a uint state uint uint do 3 path uint name ui
   0
   set path call cat 2 call cat 2 call cat 2 call str 1 utf8 "actions/" aid call str 1 utf8 "/" name
   set discard call query 2 call str 1 utf8 "INSERT INTO actions VALUES(?,?,?,?,?)" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "id" call key 2 a call str 1 utf8 "type" a state
-  set discard call document 2 path call encode 1 call shape 2 call str 1 utf8 "{\"id\":\"$0\",\"request\":\"$1\",\"revision\":\"$2\",\"source\":\"$3\",\"payload\":\"$4\"}" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "request" call key 2 j call str 1 utf8 "revision" call key 2 j call str 1 utf8 "session" a
+  set discard call retain_action 4 j aid a path
   if not call same 2 state call str 1 utf8 "closing" 1
     set discard call audit 3 call key 2 j call str 1 utf8 "project" call key 2 a call str 1 utf8 "type" call shape 2 call str 1 utf8 "{\"action\":\"$0\",\"session\":\"$1\",\"request\":\"$2\",\"payload\":\"$3\",\"state\":\"$4\"}" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "session" call key 2 j call str 1 utf8 "request" a state
   0
   ret path
+
+fn retain_action 4 j uint aid uint a uint path uint uint do 0 1
+  ret call document 2 path call encode 1 call shape 2 call str 1 @text r#"{"id":"$0","request":"$1","revision":"$2","source":"$3","payload":"$4"}"# @build append 1 5 call arr 0 aid call key 2 j call str 1 utf8 "request" call key 2 j call str 1 utf8 "revision" call key 2 j call str 1 utf8 "session" a
 
 fn clear_work 2 r uint rev uint bool do 0  1
   ret call same 2 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT NOT EXISTS(SELECT 1 FROM request_blockers WHERE request=?1 AND revision=?2) AS ok" call append 2 call append 2 call arr 0 r rev 0 call str 1 utf8 "ok" call integer 1 1
@@ -149,30 +152,51 @@ fn admit 4 j uint aid uint fan uint a uint uint do 15 p uint r uint role uint ki
     set discard call query 2 call str 1 utf8 "UPDATE branches SET report=?,accepted=NULL WHERE id=? AND request=? AND revision=?" call append 2 call append 2 call append 2 call append 2 call arr 0 aid s r rev
     ret 0u
   0
-    if not call clear_work 2 r rev 1
-    ret call str 1 utf8 "Outstanding work needs to finish first."
-  0
     set n call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM branches WHERE request=? AND revision=?" call append 2 call append 2 call arr 0 r rev 0 call str 1 utf8 "n"
     if and not call same 2 n call integer 1 0 not and call same 2 call key 2 j call str 1 utf8 "kind" call str 1 utf8 "review" call same 2 call key 2 payloadval call str 1 utf8 "parent" 0u 1
     ret call str 1 utf8 "A first-level review is required."
   0
+    if not call clear_work 2 r rev 2
+      if and call same 2 n call integer 1 0 and call same 2 role call str 1 utf8 "discriminator" not call same 2 call key 2 j call str 1 utf8 "kind" call str 1 utf8 "review" 2
+        set discard call record_action 4 j aid a call str 1 utf8 "deferred_final"
+        ret 0u
+      0
+      ret call str 1 utf8 "Outstanding work needs to finish first."
+    0
     set path call record_action 4 j aid a call str 1 utf8 "closing"
     set discard call close_request 4 j aid path a
     ret 0u
   0
   ret call schedule_tool 3 j aid a
 
-fn advance_previous_requests 0 uint do 3 row uint aid uint discard uint 4
+fn advance_previous_requests 0 uint do 4 row uint aid uint path uint discard uint 4
   set row call nth 2 call query 2 call str 1 @text r#"
-    SELECT r.id AS request,r.project,r.revision,p.answer_id,a.payload AS "result:json"
-    FROM pending_chat_answers p JOIN requests r ON r.id=p.request JOIN actions a ON a.id=p.answer_id
-    JOIN files d ON d.path='actions/'||a.id||'/RESULT-'||a.id||'.json'
-    WHERE NOT EXISTS(SELECT 1 FROM request_blockers b WHERE b.request=r.id AND b.revision=r.revision)
+    SELECT r.id AS request,r.project,r.revision,a.id AS answer_id,j.session,a.state,
+      a.payload AS "result:json",d.path IS NOT NULL AS retained
+    FROM requests r JOIN jobs j ON j.request=r.id AND j.project=r.project AND j.revision=r.revision
+    JOIN actions a ON a.job=j.id
+    LEFT JOIN files d ON d.path='actions/'||a.id||'/RESULT-'||a.id||'.json'
+    WHERE r.state='open' AND a.kind='RESULT' AND a.state IN ('awaiting_acceptance','deferred_final')
+      AND a.payload->>'$.result_kind'='final'
+      AND NOT EXISTS(SELECT 1 FROM request_blockers b WHERE b.request=r.id AND b.revision=r.revision)
+      AND ((a.state='awaiting_acceptance' AND d.path IS NOT NULL)
+        OR (a.state='deferred_final' AND j.state='accepted' AND j.role='discriminator'
+          AND j.session=(SELECT discriminator FROM projects WHERE id=r.project)
+          AND NOT EXISTS (SELECT 1 FROM branches b WHERE b.request=r.id AND b.revision=r.revision)
+          AND NOT EXISTS (SELECT 1 FROM jobs newer WHERE newer.request=r.id AND newer.revision=r.revision
+            AND newer.rowid>j.rowid AND newer.state NOT IN ('cancelled','superseded'))))
     ORDER BY a.rowid LIMIT 1
   "# call arr 0 0
-  if not call same 2 row 0u 2
+  if not call same 2 row 0u 4
     set aid call key 2 row call str 1 utf8 "answer_id"
-    ret call close_request 4 row aid call cat 2 call cat 2 call cat 2 call cat 2 call str 1 utf8 "actions/" aid call str 1 utf8 "/RESULT-" aid call str 1 utf8 ".json" call key 2 row call str 1 utf8 "result"
+    set path call cat 2 call cat 2 call cat 2 call cat 2 call str 1 utf8 "actions/" aid call str 1 utf8 "/RESULT-" aid call str 1 utf8 ".json"
+    if call same 2 call key 2 row call str 1 utf8 "state" call str 1 utf8 "deferred_final" 2
+      if call same 2 call key 2 row call str 1 utf8 "retained" call integer 1 0 1
+        set discard call retain_action 4 row aid call key 2 row call str 1 utf8 "result" path
+      0
+      set discard call query 2 call str 1 utf8 "UPDATE actions SET state='closing' WHERE id=?" call append 2 call arr 0 aid
+    0
+    ret call close_request 4 row aid path call key 2 row call str 1 utf8 "result"
   0
   set row call nth 2 call query 2 call str 1 utf8 "SELECT request FROM ready_branch_reports LIMIT 1" call arr 0 0
   ret call review_ready 1 call key 2 row call str 1 utf8 "request"

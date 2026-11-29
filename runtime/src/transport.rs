@@ -10,6 +10,16 @@ use tokio_tungstenite::{
 };
 
 pub async fn exchange(plan: &Value, config: &Value) -> Result<Value> {
+    exchange_with_progress(plan, config, |_| {}).await
+}
+
+/// Reports bounded public status only, never provider reasoning or text deltas.
+pub async fn exchange_with_progress(
+    plan: &Value,
+    config: &Value,
+    callback: impl FnMut(&str),
+) -> Result<Value> {
+    let mut progress = PublicProgress::new(callback);
     let dest = config["destinations"]
         .get(text(&plan["destination"])?)
         .context("Unregistered destination")?;
@@ -33,6 +43,7 @@ pub async fn exchange(plan: &Value, config: &Value) -> Result<Value> {
         parsed.scheme() == "https" || (local && matches!(parsed.scheme(), "http" | "ws")),
         "Use HTTPS or a loopback endpoint"
     );
+    progress.report("Connecting to provider…");
     tokio::time::timeout(Duration::from_secs(150), async {
         if dest["transport"] == "websocket" {
             ensure!(
@@ -76,6 +87,7 @@ pub async fn exchange(plan: &Value, config: &Value) -> Result<Value> {
                             ensure!(turn.is_none(), "Duplicate Codex turn acknowledgement");
                             pending.retain(|key: &String, _| key == id);
                             turn = Some(id.to_owned());
+                            progress.report("Provider started. Waiting for a response…");
                         } else if msg.pointer("/params/threadId").and_then(Value::as_str)
                             == Some(thread)
                             && let Some(id) = codex_event_turn(&msg)
@@ -88,8 +100,13 @@ pub async fn exchange(plan: &Value, config: &Value) -> Result<Value> {
                         }
                         if let Some(id) = &turn
                             && let Some(events) = pending.get_mut(id)
-                            && let Some(completion) = events.completion.take()
                         {
+                            for summary in events.commentary.drain(..) {
+                                progress.report(&summary);
+                            }
+                            let Some(completion) = events.completion.take() else {
+                                continue;
+                            };
                             ensure!(
                                 completion["params"]["turn"]["status"] == "completed",
                                 "Codex turn did not complete."
@@ -186,6 +203,41 @@ pub async fn exchange(plan: &Value, config: &Value) -> Result<Value> {
     .await
     .context("Provider deadline exceeded")?
 }
+
+const PROGRESS_LIMIT: usize = 16;
+const SUMMARY_LIMIT: usize = 512;
+
+struct PublicProgress<F> {
+    callback: F,
+    seen: std::collections::HashSet<String>,
+}
+
+impl<F: FnMut(&str)> PublicProgress<F> {
+    fn new(callback: F) -> Self {
+        Self {
+            callback,
+            seen: Default::default(),
+        }
+    }
+
+    fn report(&mut self, summary: &str) {
+        if self.seen.len() >= PROGRESS_LIMIT {
+            return;
+        }
+        let summary = bounded_summary(summary);
+        if !summary.is_empty() && self.seen.insert(summary.clone()) {
+            (self.callback)(&summary);
+        }
+    }
+}
+
+fn bounded_summary(text: &str) -> String {
+    text.trim()
+        .chars()
+        .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+        .take(SUMMARY_LIMIT)
+        .collect()
+}
 fn rpc_event(data: &str, total: &mut usize) -> Result<Value> {
     *total += data.len();
     ensure!(*total < 32 * 1024 * 1024, "Provider event budget exceeded");
@@ -211,6 +263,7 @@ struct CodexTurn {
     final_answer: Option<Value>,
     legacy: Option<Value>,
     completion: Option<Value>,
+    commentary: Vec<String>,
 }
 
 impl CodexTurn {
@@ -223,6 +276,13 @@ impl CodexTurn {
             return;
         }
         match msg.pointer("/params/item/phase") {
+            Some(phase) if phase == "commentary" => {
+                if self.commentary.len() < PROGRESS_LIMIT
+                    && let Some(summary) = msg.pointer("/params/item/text").and_then(Value::as_str)
+                {
+                    self.commentary.push(bounded_summary(summary));
+                }
+            }
             Some(phase) if phase == "final_answer" => self.final_answer = Some(msg),
             None | Some(Value::Null) => self.legacy = Some(msg),
             _ => {}
@@ -277,6 +337,99 @@ mod tests {
         turn.observe(message(json!("final_answer"), "Out-of-order notification"));
         assert_eq!(turn.completion, Some(completed));
         assert_eq!(turn.final_answer.or(turn.legacy), Some(final_answer));
+    }
+
+    #[test]
+    fn public_progress_is_bounded_deduplicated_and_unicode_safe() {
+        let mut updates = Vec::new();
+        let mut progress = PublicProgress::new(|summary: &str| updates.push(summary.to_owned()));
+        progress.report("  Public status  ");
+        progress.report("Public status");
+        progress.report("\u{0000}");
+        progress.report(&"é".repeat(SUMMARY_LIMIT + 20));
+        for index in 0..100 {
+            progress.report(&format!("Status {index}"));
+        }
+        drop(progress);
+        assert_eq!(updates.len(), PROGRESS_LIMIT);
+        assert_eq!(updates[0], "Public status");
+        assert_eq!(updates[1], "é".repeat(SUMMARY_LIMIT));
+        assert!(
+            updates
+                .iter()
+                .all(|summary| summary.chars().count() <= SUMMARY_LIMIT)
+        );
+    }
+
+    #[test]
+    fn codex_progress_accepts_only_completed_explicit_public_commentary() {
+        let event = |method: &str, kind: &str, phase: Value, text: &str| {
+            json!({"method":method,"params":{"threadId":"thread","turnId":"turn",
+                "item":{"type":kind,"text":text,"phase":phase}}})
+        };
+        let mut turn = CodexTurn::default();
+        for message in [
+            event(
+                "item/agentMessage/delta",
+                "agentMessage",
+                json!("commentary"),
+                "partial",
+            ),
+            event(
+                "item/completed",
+                "reasoning",
+                json!("commentary"),
+                "private",
+            ),
+            event(
+                "item/completed",
+                "agentMessage",
+                json!("analysis"),
+                "private",
+            ),
+            event(
+                "item/completed",
+                "agentMessage",
+                Value::Null,
+                "legacy final",
+            ),
+            event(
+                "item/completed",
+                "agentMessage",
+                json!("final_answer"),
+                "final",
+            ),
+            event(
+                "item/completed",
+                "agentMessage",
+                json!("commentary"),
+                "Public update",
+            ),
+        ] {
+            if codex_event_turn(&message).is_some() {
+                turn.observe(message);
+            }
+        }
+        assert_eq!(turn.commentary, ["Public update"]);
+        for _ in 0..100 {
+            turn.observe(event(
+                "item/completed",
+                "agentMessage",
+                json!("commentary"),
+                &"界".repeat(SUMMARY_LIMIT + 1),
+            ));
+        }
+        assert_eq!(turn.commentary.len(), PROGRESS_LIMIT);
+        assert_eq!(turn.commentary[1].chars().count(), SUMMARY_LIMIT);
+        let commentary = turn.commentary.clone();
+        turn.observe(json!({"method":"turn/completed","params":{"turn":{"id":"turn"}}}));
+        turn.observe(event(
+            "item/completed",
+            "agentMessage",
+            json!("commentary"),
+            "late",
+        ));
+        assert_eq!(turn.commentary, commentary);
     }
 
     #[tokio::test]

@@ -21,7 +21,15 @@ WITH visible AS NOT MATERIALIZED (
 ), page AS (SELECT * FROM older UNION ALL SELECT * FROM newer)
 SELECT p.cursor, p.kind, p.request, p.state, CASE WHEN p.kind='Final result' THEN f.action ELSE p.payload->>'$.action' END AS action,
     CASE WHEN p.kind='Patch proposed' THEN p.payload->>'$.effect' END AS effect,
-    CASE WHEN p.kind='ASK' THEN CASE WHEN p.state='stopped' THEN 'Stopped question' WHEN q.revision<p.revision THEN 'Superseded question' WHEN q.state='answered' THEN 'Answered question' WHEN q.state='answer_queued' THEN 'Question · reply queued' ELSE 'Question' END END AS question_status,
+    CASE WHEN p.kind='ASK' THEN CASE
+      WHEN q.state='answered' THEN 'Answered question'
+      WHEN p.state IN ('cancelled','stopped') THEN 'Stopped question'
+      WHEN q.revision<p.revision THEN 'Superseded question'
+      WHEN p.state<>'open' THEN 'Closed question'
+      WHEN q.state='answer_queued' OR (q.state='open' AND NOT EXISTS (
+        SELECT 1 FROM open_chat_questions oq WHERE oq.project=?1 AND oq.id=q.id
+      )) THEN 'Question · reply queued'
+      ELSE 'Question' END END AS question_status,
     CASE WHEN p.kind='ASK' THEN p.payload->>'$.payload.work' END AS work,
     CASE WHEN p.kind='Submission' THEN coalesce(p.payload->'$.attachments','[]') ELSE '[]' END AS "sent_files:json",
     CASE p.kind WHEN 'Submission' THEN p.payload->>'$.text'
@@ -47,7 +55,7 @@ SELECT p.cursor, p.kind, p.request, p.state, CASE WHEN p.kind='Final result' THE
     CASE WHEN p.kind='Submission' AND p.state='open' AND p.payload->>'$.submission'=(
       SELECT s.id FROM submissions s WHERE s.request=p.request ORDER BY s.rowid DESC LIMIT 1)
       THEN 1 ELSE 0 END AS current_prompt,
-    CASE WHEN p.state='open' AND NOT EXISTS (
+    CASE WHEN NOT EXISTS (
       SELECT 1 FROM visible later WHERE later.payload->>'$.request'=p.request AND later.cursor>p.cursor
     ) THEN 1 ELSE 0 END AS request_tail,
     (SELECT min(cursor) FROM page) AS oldest, (SELECT max(cursor) FROM page) AS newest,

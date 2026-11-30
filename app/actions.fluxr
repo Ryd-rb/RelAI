@@ -19,7 +19,7 @@ fn subset 2 selected uint items uint bool do 1 i int 3
     next i
   ret true
 
-fn close_request 4 j uint aid uint path uint resultval uint uint do 5 p uint r uint session uint jid uint discard uint 9
+fn close_request 4 j uint aid uint path uint resultval uint uint do 5 p uint r uint session uint jid uint discard uint 10
   set p call key 2 j call str 1 utf8 "project"
   set r call key 2 j call str 1 utf8 "request"
   set discard call query 2 call str 1 utf8 "UPDATE requests SET state='completed' WHERE id=? AND revision=? AND state='open'" call append 2 call append 2 call arr 0 r call key 2 j call str 1 utf8 "revision"
@@ -28,9 +28,10 @@ fn close_request 4 j uint aid uint path uint resultval uint uint do 5 p uint r u
   set session call uid 0
   set jid call job 6 p r session call str 1 utf8 "workflow_improver" call str 1 utf8 "improvement" call shape 2 call str 1 utf8 "{\"summary\":\"Improve the workflow.\",\"result\":\"$0\",\"evidence\":\"$1\"}" call append 2 call append 2 call arr 0 resultval aid
   set discard call query 2 call str 1 utf8 "UPDATE jobs SET state='publishing' WHERE id=?" call append 2 call arr 0 jid
+  set discard call ontology_record 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT job FROM actions WHERE id=?" call append 2 call arr 0 aid 0 call str 1 utf8 "job"
   ret call query 2 call str 1 utf8 "INSERT INTO improvements VALUES(?,?,?)" call append 2 call append 2 call append 2 call arr 0 r session jid
 
-fn record_action 4 j uint aid uint a uint state uint uint do 3 path uint name uint discard uint 7
+fn record_action 4 j uint aid uint a uint state uint uint do 3 path uint name uint discard uint 8
   set name call cat 2 call cat 2 call cat 2 call key 2 a call str 1 utf8 "type" call str 1 utf8 "-" aid call str 1 utf8 ".json"
   if call same 2 call key 2 a call str 1 utf8 "type" call str 1 utf8 "MESSAGE" 2
     set name call cat 2 call cat 2 call cat 2 call cat 2 call str 1 utf8 "MESSAGE-" call key 2 a call str 1 utf8 "destination" call str 1 utf8 "-" aid call str 1 utf8 ".json"
@@ -41,6 +42,9 @@ fn record_action 4 j uint aid uint a uint state uint uint do 3 path uint name ui
   set path call cat 2 call cat 2 call cat 2 call str 1 utf8 "actions/" aid call str 1 utf8 "/" name
   set discard call query 2 call str 1 utf8 "INSERT INTO actions VALUES(?,?,?,?,?)" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "id" call key 2 a call str 1 utf8 "type" a state
   set discard call retain_action 4 j aid a path
+  if and call same 2 state call str 1 utf8 "evidence" call same 2 call key 2 a call str 1 utf8 "type" call str 1 utf8 "RESULT" 1
+    set discard call ontology_record 1 call key 2 j call str 1 utf8 "id"
+  0
   if not call same 2 state call str 1 utf8 "closing" 1
     set discard call audit 3 call key 2 j call str 1 utf8 "project" call key 2 a call str 1 utf8 "type" call shape 2 call str 1 utf8 "{\"action\":\"$0\",\"session\":\"$1\",\"request\":\"$2\",\"payload\":\"$3\",\"state\":\"$4\"}" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "session" call key 2 j call str 1 utf8 "request" a state
   0

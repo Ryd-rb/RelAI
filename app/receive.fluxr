@@ -1,6 +1,6 @@
 fluxr 1
 
-pub receive 1 arg uint uint do 13 j uint replyval uint actions uint a uint fan uint aid uint reason uint items uint span uint contract uint decision uint discard uint i int 22
+pub receive 1 arg uint uint do 13 j uint replyval uint actions uint a uint fan uint aid uint reason uint items uint span uint contract uint decision uint discard uint i int 23
   set j call nth 2 call query 2 call str 1 utf8 "SELECT j.*,j.input AS \"body:json\",j.seal AS \"sealed:json\",r.revision AS current_revision FROM jobs j JOIN requests r ON r.id=j.request WHERE j.id=? AND j.attempt=?" call append 2 call append 2 call arr 0 call key 2 arg call str 1 utf8 "job" call key 2 arg call str 1 utf8 "attempt" 0
   set discard call require 2 not call same 2 j 0u call str 1 utf8 "Unknown attempt"
   if not and call same 2 call key 2 j call str 1 utf8 "revision" call key 2 j call str 1 utf8 "current_revision" call same 2 call key 2 j call str 1 utf8 "state" call str 1 utf8 "running" 2
@@ -64,6 +64,7 @@ pub receive 1 arg uint uint do 13 j uint replyval uint actions uint a uint fan u
     set discard call audit 3 call key 2 j call str 1 utf8 "project" call str 1 utf8 "Action held" call shape 2 call str 1 utf8 "{\"action\":\"$0\",\"request\":\"$1\",\"reason\":\"$2\"}" call append 2 call append 2 call append 2 call arr 0 aid call key 2 j call str 1 utf8 "request" reason
   0
     next i
+  set discard call ontology_checkpoint 1 call key 2 j call str 1 utf8 "id"
   ret call review_ready 1 call key 2 j call str 1 utf8 "request"
 
 fn check_delivery_budget 2 jid uint retrying bool uint do 2 limits uint discard uint 3

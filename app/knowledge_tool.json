@@ -1,0 +1,34 @@
+{
+  "tool": "knowledge.amend",
+  "description": "Amend a recalled project knowledge node with a verifiable correction.",
+  "arguments": {
+    "type": "object",
+    "properties": {
+      "node": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "revision": {
+        "type": "integer"
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16384
+      },
+      "evidence": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "node",
+      "revision",
+      "body",
+      "evidence"
+    ],
+    "additionalProperties": false
+  }
+}

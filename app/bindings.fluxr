@@ -121,6 +121,13 @@ fn pack_format 2 format uint data uint uint ret host encode_format uint 2 uint f
 fn ancestors 2 root uint targets uint uint ret host ancestors uint 2 uint root uint targets
 fn git_read 3 root uint op uint args uint uint ret host git_read uint 3 uint root uint op uint args
 fn stage 3 scope uint op uint args uint uint ret host stage uint 3 uint scope uint op uint args
+fn ontology_refresh 3 project uint root uint force uint uint ret host ontology_refresh uint 3 uint project uint root uint force
+fn ontology_widgets 2 project uint state uint uint ret host ontology_widgets uint 2 uint project uint state
+fn ontology_browse 2 project uint args uint uint ret host ontology_browse uint 2 uint project uint args
+fn ontology_recall 1 jobid uint uint ret host ontology_recall uint 1 uint jobid
+fn ontology_checkpoint 1 jobid uint uint ret host ontology_checkpoint uint 1 uint jobid
+fn ontology_record 1 jobid uint uint ret host ontology_record uint 1 uint jobid
+fn ontology_change 3 project uint args uint jobid uint uint ret host ontology_change uint 3 uint project uint args uint jobid
 fn syntax 2 language uint source uint uint ret host syntax uint 2 uint language uint source
 fn regex_spans 2 body uint pattern uint uint ret host regex_spans uint 2 uint body uint pattern
 fn worktree_prepare 2 root uint request uint uint ret host worktree_prepare uint 2 uint root uint request

@@ -1,0 +1,33 @@
+fluxr 1
+
+pub knowledge_graph 1 arg uint uint do 3 p uint pid uint operation uint 6
+  set p call project 1 arg
+  set pid call key 2 p call str 1 utf8 "id"
+  set operation call key 2 arg call str 1 utf8 "op"
+  if call same 2 operation call str 1 utf8 "browse" 1
+    ret call ontology_browse 2 pid arg
+  0
+  if call same 2 operation call str 1 utf8 "refresh" 1
+    ret call ontology_refresh 3 pid call key 2 p call str 1 utf8 "root" call decode 1 call str 1 utf8 "true"
+  0
+  ret call ontology_change 3 pid arg 0u
+
+pub chat_knowledge_amend 1 arg uint uint do 4 jid uint entry uint args uint discard uint 6
+  set jid call key 2 arg call str 1 utf8 "job"
+  set entry call nth 2 call query 2 call str 1 @text r#"
+    SELECT j.project,j.input->'$.arguments.arguments' AS "args:json"
+    FROM jobs j JOIN requests r ON r.id=j.request AND r.revision=j.revision
+    WHERE j.id=? AND j.kind='tool' AND j.state='executing' AND r.state='open'
+      AND j.role<>'workflow_improver' AND j.input->>'$.arguments.tool'='knowledge.amend'
+      AND EXISTS (
+        SELECT 1 FROM jobs sent, json_each(sent.seal,'$.selection.knowledge_context.nodes') n
+         WHERE sent.id=j.input->>'$.source' AND sent.project=j.project AND sent.request=j.request
+           AND sent.revision=j.revision AND sent.session=j.session AND sent.state='accepted'
+           AND n.value->>'$.id'=j.input->>'$.arguments.arguments.node'
+           AND n.value->>'$.revision'=j.input->>'$.arguments.arguments.revision'
+      )
+  "# call append 2 call arr 0 jid 0
+  set discard call require 2 not call same 2 entry 0u call str 1 utf8 "Knowledge amendment is outside the current request"
+  set args call key 2 entry call str 1 utf8 "args"
+  set discard call check 2 call key 2 call resource 1 call str 1 utf8 "knowledge_tool.json" call str 1 utf8 "arguments" args
+  ret call ontology_change 3 call key 2 entry call str 1 utf8 "project" call put 3 args call str 1 utf8 "op" call str 1 utf8 "amend" jid

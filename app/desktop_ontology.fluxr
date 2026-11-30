@@ -1,0 +1,9 @@
+fluxr 1
+
+fn ui_ontology 2 state uint pid uint uint do 3 forms uint discard uint i int 4
+  set forms call ontology_widgets 2 pid state
+  set i 0
+  while lt i call size 1 forms 2
+    set discard call ui_form 3 state pid call nth 2 forms i
+    next i
+  ret 0u

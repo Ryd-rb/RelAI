@@ -13,7 +13,7 @@ fn open_return 1 state uint uint do 1 navval uint 7
   0
   ret call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"refresh\":\"data\"}" call append 2 call arr 0 state
 
-pub desktop_event 1 arg uint uint do 15 state uint pid uint event uint inputval uint actionval uint scope uint name uint spec uint v uint stack uint keyval uint fixed uint before uint draft uint discard uint 43
+pub desktop_event 1 arg uint uint do 15 state uint pid uint event uint inputval uint actionval uint scope uint name uint spec uint v uint stack uint keyval uint fixed uint before uint draft uint discard uint 45
   set state call key 2 arg call str 1 utf8 "state"
   set pid call key 2 arg call str 1 utf8 "project"
   set event call key 2 arg call str 1 utf8 "event"
@@ -38,9 +38,20 @@ pub desktop_event 1 arg uint uint do 15 state uint pid uint event uint inputval 
     set state call ui_set_map 4 state call str 1 utf8 "workspaceSelection" pid call put 3 draft keyval v
     ret call shape 2 call str 1 @text r#"{"state":"$0","refresh":"view"}"# call append 2 call arr 0 state
   0
-  if call same 2 actionval call str 1 utf8 "workspace_select" 2
-    set state call ui_set_map 4 state call str 1 utf8 "workspaceSelection" scope call put 3 call ui_default 2 call key 2 call key 2 state call str 1 utf8 "workspaceSelection" scope call obj 0 name v
-    ret call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"refresh\":\"view\"}" call append 2 call arr 0 state
+  if call same 2 actionval call str 1 utf8 "workspace_select" 4
+    set draft call put 3 call ui_default 2 call key 2 call key 2 state call str 1 utf8 "workspaceSelection" scope call obj 0 name v
+    if call same 2 name call str 1 utf8 "knowledgeQuery" 1
+      set draft call put 3 draft call str 1 utf8 "knowledgeOffset" 0u
+    0
+    set state call ui_set_map 4 state call str 1 utf8 "workspaceSelection" scope draft
+    ret call shape 2 call str 1 @text r#"{"state":"$0","refresh":"view"}"# call append 2 call arr 0 state
+  0
+  if call same 2 actionval call str 1 utf8 "knowledge_page" 2
+    set state call ui_set_map 4 state call str 1 utf8 "workspaceSelection" scope call put 3 call ui_default 2 call key 2 call key 2 state call str 1 utf8 "workspaceSelection" scope call obj 0 call str 1 utf8 "knowledgeOffset" call key 2 event call str 1 utf8 "offset"
+    ret call shape 2 call str 1 @text r#"{"state":"$0","refresh":"view"}"# call append 2 call arr 0 state
+  0
+  if call same 2 actionval call str 1 utf8 "knowledge_action" 1
+    ret call shape 2 call str 1 @text r#"{"state":"$0","request":{"op":"knowledge_graph","input":"$1","after":{}}}"# @build append 1 2 call arr 0 state call key 2 event call str 1 utf8 "args"
   0
   if call same 2 actionval call str 1 utf8 "pane" 4
     set state call ui_set_map 4 state call str 1 utf8 "panes" call key 2 event call str 1 utf8 "page" call key 2 event call str 1 utf8 "pane"
@@ -232,7 +243,7 @@ pub desktop_event 1 arg uint uint do 15 state uint pid uint event uint inputval 
   0
   ret call ui_merge 2 call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"refresh\":\"none\"}" call append 2 call arr 0 state call obj 0
 
-pub desktop_result 1 arg uint uint do 15 state uint event uint actionval uint scope uint name uint pid uint result uint v uint bag uint spec uint patch uint keysval uint k uint stack uint i int 22
+pub desktop_result 1 arg uint uint do 15 state uint event uint actionval uint scope uint name uint pid uint result uint v uint bag uint spec uint patch uint keysval uint k uint stack uint i int 23
   set state call key 2 arg call str 1 utf8 "state"
   set event call key 2 arg call str 1 utf8 "after"
   set pid call key 2 arg call str 1 utf8 "project"
@@ -282,6 +293,9 @@ pub desktop_result 1 arg uint uint do 15 state uint event uint actionval uint sc
   if and call same 2 call key 2 spec call str 1 utf8 "op" call str 1 utf8 "review_definition" call same 2 call key 2 result call str 1 utf8 "status" call str 1 utf8 "conflict" 2
     set state call put 3 state call str 1 utf8 "status" call str 1 utf8 "Proposal conflict: the base revision is no longer current. The current definition was not changed."
     ret call shape 2 call str 1 @text r#"{"state":"$0","refresh":"data"}"# call append 2 call arr 0 state
+  0
+  if call same 2 call key 2 spec call str 1 utf8 "op" call str 1 utf8 "knowledge_graph" 1
+    set state call ui_set_map 4 state call str 1 utf8 "drafts" scope 0u
   0
   if call same 2 call key 2 spec call str 1 utf8 "op" call str 1 utf8 "save_model" 2
     set state call ui_set_map 4 state call str 1 utf8 "panes" call cat 2 pid call str 1 utf8 "/models" call str 1 utf8 "Overview"

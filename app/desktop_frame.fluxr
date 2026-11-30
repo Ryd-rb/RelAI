@@ -1,6 +1,6 @@
 fluxr 1
 
-fn ui_node 6 state uint pid uint spec uint base uint extra uint pane uint uint do 8 kind uint labelval uint discard uint event uint detail uint patch uint tabs uint props uint 22
+fn ui_node 6 state uint pid uint spec uint base uint extra uint pane uint uint do 8 kind uint labelval uint discard uint event uint detail uint patch uint tabs uint props uint 23
   set kind call key 2 spec call str 1 utf8 "type"
   set labelval call key 2 spec call str 1 utf8 "label"
   if call same 2 kind call str 1 utf8 "button" 8
@@ -64,6 +64,9 @@ fn ui_node 6 state uint pid uint spec uint base uint extra uint pane uint uint d
   0
   if call same 2 kind call str 1 utf8 "journal" 1
     ret call activity_journal 4 state pid base pane
+  0
+  if call same 2 kind call str 1 utf8 "ontology" 1
+    ret call ui_ontology 2 state pid
   0
   if call same 2 kind call str 1 utf8 "lexicon" 1
     ret call workspace_lexicon 3 state pid base

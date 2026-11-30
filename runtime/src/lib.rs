@@ -6,6 +6,8 @@ mod git;
 mod git_operations;
 mod git_pack;
 pub mod network;
+mod ontology;
+mod ontology_ui;
 mod resources;
 mod selection;
 pub mod smart_http;
@@ -917,6 +919,37 @@ impl Bindings<'_> {
                     .put(text(get(0)?)?.into(), get(1)?.clone())?;
                 Value::Null
             }
+            "ontology_refresh" => ontology::refresh(
+                &self.db.lock().unwrap(),
+                text(get(0)?)?,
+                Path::new(text(get(1)?)?),
+                get(2)? == true,
+            )?,
+            "ontology_widgets" => {
+                let (widgets, forms) =
+                    ontology_ui::widgets(&self.db.lock().unwrap(), text(get(0)?)?, get(1)?)?;
+                let mut controls = self.controls.lock().unwrap();
+                ensure!(
+                    controls.len() + widgets.len() <= 2048,
+                    "Native control limit"
+                );
+                controls.extend(widgets);
+                json!(forms)
+            }
+            "ontology_browse" => {
+                ontology::browse(&self.db.lock().unwrap(), text(get(0)?)?, get(1)?)?
+            }
+            "ontology_recall" => ontology::recall(&self.db.lock().unwrap(), text(get(0)?)?)?,
+            "ontology_checkpoint" => {
+                ontology::checkpoint(&self.db.lock().unwrap(), text(get(0)?)?)?
+            }
+            "ontology_record" => ontology::record(&self.db.lock().unwrap(), text(get(0)?)?)?,
+            "ontology_change" => ontology::change(
+                &self.db.lock().unwrap(),
+                text(get(0)?)?,
+                get(1)?,
+                get(2)?.as_str(),
+            )?,
             "syntax" => syntax::index(text(get(0)?)?, text(get(1)?)?)?,
             "graph_file_metadata" => syntax::graph_file_metadata(text(get(0)?)?, text(get(1)?)?),
             "directory_available" => {

@@ -40,6 +40,16 @@ To start on a particular page, run `pwsh -File .\Start-RelAI.ps1 -View models`. 
 
 Use HTTPS for remote deployments. A local Qwen server can use loopback HTTP. Select a deployment that supports the requested effort, structured output, and attachment media. Text and images have provider-specific representations. Anthropic also supports a PDF document part. The Codex adapter uses the experimental WebSocket interface.
 
+## Project knowledge graph
+
+Open **Knowledge** under **Project graph** or **Dictionary**. Drag the 3D view to rotate it, scroll over it to zoom, and select a node in the graph or in **Browse nodes**. Search and paging keep the selected node visible so you can link it to a node elsewhere in the graph. Use **Verify node**, **Save node content**, and **Save relationship** to review and edit the selected evidence. Source nodes show the file, byte range and digest. Changes to a file produce new source nodes for its new digest.
+
+The graph combines enabled dictionary entries, source specifications, code, and accepted agent findings. Source indexing works locally, discovers Rust and FluxR declarations, and uses file excerpts for other supported code. It processes up to 120 files, 4 MiB and 3,000 source nodes per refresh, and shows partial coverage when it reaches a project scan limit. Inferred links are marked as candidates. You can confirm, add or remove a typed link.
+
+Generated nodes start at trust 10. Verification adds 10 points, an agent correction with a source reference adds 2, a human content edit adds 15 and records human authorship, and a relationship edit adds 5. Human verification applies to the current text. A later agent edit keeps the revision history and requires a fresh check for that status.
+
+RelAI selects matching graph evidence for each model turn, including intake, worker assignments, tool continuations and reviews. Accepted responses update the active request’s graph context. RelAI discards those checkpoint selections when the request closes, stops or changes revision. Unverified agent observations are eligible for recall within their request. A human can verify or edit one to make it eligible for other requests in the same project.
+
 ## Tests
 
 ```powershell

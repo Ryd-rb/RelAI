@@ -5,7 +5,8 @@
   ],
   "graph": [
     "Files",
-    "Relationships"
+    "Relationships",
+    "Knowledge"
   ],
   "tools": [
     "Library",
@@ -16,7 +17,8 @@
   "dictionary": [
     "Terms",
     "Dictionaries",
-    "Skills"
+    "Skills",
+    "Knowledge"
   ],
   "activity": [
     "Timeline",

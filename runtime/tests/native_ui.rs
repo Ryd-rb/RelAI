@@ -2758,3 +2758,68 @@ fn native_project_navigation_preserves_composer_and_dispatches_exact_unicode() {
     ui.click("Project graph");
     ui.click("Relay");
 }
+
+#[test]
+fn knowledge_view_connects_scene_selection_review_content_and_relation_forms() {
+    let mut ui = Desktop::open();
+    fs::write(
+        ui.root.join("spec.md"),
+        "# Entry requirement\nCall sample_value.\n",
+    )
+    .unwrap();
+    fs::write(
+        ui.root.join("src.rs"),
+        "pub fn sample_value() -> u32 { 3 }\n",
+    )
+    .unwrap();
+    ui.click("Project graph");
+    ui.click("Knowledge");
+    ui.click("Refresh source index");
+    let scene = ui.control("Knowledge graph", "graph3d");
+    let nodes = scene["value"]["nodes"].as_array().unwrap();
+    let code = nodes.iter().find(|n| n["label"] == "sample_value").unwrap()["id"].clone();
+    assert!(
+        scene["value"]["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["kind"] == "implements")
+    );
+    ui.change("Knowledge graph", "graph3d", json!({"value":code}));
+    assert_eq!(ui.control("Browse nodes", "list")["value"], code);
+    ui.click("Verify node");
+    assert!(
+        ui.find(|c| c["id"] == "knowledge/trust")["label"]
+            .as_str()
+            .unwrap()
+            .contains("Trust 20")
+    );
+    ui.change(
+        "Node content",
+        "multiline",
+        json!({"value":"The sample value is three."}),
+    );
+    ui.click("Save node content");
+    assert_eq!(
+        ui.control("Node content", "multiline")["value"],
+        "The sample value is three."
+    );
+    assert!(
+        ui.find(|c| c["id"] == "knowledge/trust")["label"]
+            .as_str()
+            .unwrap()
+            .contains("Human amendment recorded")
+    );
+    ui.click("Clear selection");
+    ui.change(
+        "Search knowledge, code and specifications",
+        "input",
+        json!({"value":"nonexistent_name"}),
+    );
+    assert!(
+        ui.control("Knowledge graph", "graph3d")["value"]["nodes"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}

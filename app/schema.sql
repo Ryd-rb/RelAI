@@ -194,3 +194,49 @@ WHERE state='held' AND kind='RESULT' AND payload->>'$.result_kind'='final'
       AND EXISTS (SELECT 1 FROM events e WHERE e.project=j.project AND e.kind='Action held'
         AND e.payload->>'$.request'=r.id AND e.payload->>'$.action'=actions.id
         AND e.payload->>'$.reason'='Outstanding work needs to finish first.'));
+
+CREATE TABLE IF NOT EXISTS ontology_sources(
+ project TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, kind TEXT NOT NULL,
+ label TEXT NOT NULL, body TEXT NOT NULL, path TEXT, digest TEXT, start INTEGER, end INTEGER,
+ origin TEXT NOT NULL, request TEXT, source_job TEXT, active INTEGER NOT NULL DEFAULT 1,
+ PRIMARY KEY(project,id)
+);
+CREATE INDEX IF NOT EXISTS ontology_source_project ON ontology_sources(project,origin,active);
+CREATE TABLE IF NOT EXISTS ontology_refreshes(
+ project TEXT PRIMARY KEY REFERENCES projects(id), refreshed INTEGER NOT NULL, files INTEGER NOT NULL,
+ partial INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ontology_revisions(
+ project TEXT NOT NULL REFERENCES projects(id), node TEXT NOT NULL, revision INTEGER NOT NULL,
+ body TEXT NOT NULL, trust INTEGER NOT NULL, human_reviews INTEGER NOT NULL,
+ human_amended INTEGER NOT NULL, operation TEXT NOT NULL, actor TEXT NOT NULL,
+ source_job TEXT, current_verified INTEGER NOT NULL, evidence TEXT, at INTEGER NOT NULL DEFAULT(unixepoch()),
+ PRIMARY KEY(project,node,revision), UNIQUE(source_job)
+);
+CREATE TABLE IF NOT EXISTS ontology_edges(
+ project TEXT NOT NULL REFERENCES projects(id), source TEXT NOT NULL, target TEXT NOT NULL,
+ kind TEXT NOT NULL, hidden INTEGER NOT NULL,
+ PRIMARY KEY(project,source,target,kind)
+);
+CREATE TABLE IF NOT EXISTS ontology_checkpoints(
+ request TEXT NOT NULL REFERENCES requests(id), session TEXT NOT NULL,
+ job TEXT NOT NULL REFERENCES jobs(id), nodes TEXT NOT NULL, PRIMARY KEY(request,session)
+);
+CREATE TRIGGER IF NOT EXISTS ontology_request_lifecycle
+ AFTER UPDATE OF revision,state ON requests
+ WHEN new.revision<>old.revision OR new.state<>'open'
+ BEGIN DELETE FROM ontology_checkpoints WHERE request=new.id; END;
+CREATE VIEW IF NOT EXISTS ontology_current AS
+ SELECT project,id,kind,label,body,path,digest,start,end,origin,request,source_job,10 AS base_trust
+ FROM ontology_sources s WHERE active=1 AND
+   (origin<>'agent response' OR EXISTS(
+      SELECT 1 FROM jobs j JOIN requests r ON r.id=j.request AND r.revision=j.revision
+       WHERE j.id=s.source_job AND j.state='accepted' AND r.state IN('open','completed')
+   ))
+ UNION ALL
+ SELECT l.project,json_array('entry',e.id,e.revision),e.kind,e.name,e.definition,NULL,NULL,NULL,NULL,
+        CASE WHEN e.human=1 THEN 'human dictionary' ELSE 'dictionary' END,NULL,NULL,
+        CASE WHEN e.human=1 THEN 25 ELSE 10 END
+ FROM dictionary_links l JOIN dictionaries d ON d.id=l.dictionary AND d.archived=0
+ JOIN entries e ON e.dictionary=d.id
+ WHERE l.enabled=1 AND e.revision=(SELECT max(x.revision) FROM entries x WHERE x.id=e.id);

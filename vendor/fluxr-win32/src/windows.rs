@@ -20,6 +20,7 @@ use windows_sys::Win32::{
 };
 mod access;
 mod dark;
+mod graph_view;
 mod motion;
 mod touch;
 use motion::Motion;
@@ -75,6 +76,7 @@ fn composing(w: &Widget) -> bool {
     }
 }
 
+const STATIC_NOTIFY: u32 = 0x0100;
 const FRAME: u32 = WM_APP + 17;
 // SS_NOPREFIX is a STATIC style: labels are literal text, not mnemonics.
 const STATIC_LITERAL: u32 = 0x80;
@@ -186,6 +188,7 @@ struct Widget {
     caption_font: HFONT,
     surface: Box<dark::Surface>,
     caption_surface: Option<Box<dark::Surface>>,
+    graph: Option<Box<graph_view::View>>,
     spec: Control,
     serial: u64,
     rect: (i32, i32, i32, i32),
@@ -304,6 +307,7 @@ impl State {
     fn create(&self, spec: Control) -> Result<Widget> {
         unsafe {
             let (class, style) = match spec.kind {
+                Kind::Graph3d => ("STATIC", STATIC_NOTIFY | WS_TABSTOP),
                 Kind::Label | Kind::Heading => ("STATIC", STATIC_LITERAL),
                 Kind::Button => (
                     "BUTTON",
@@ -397,6 +401,7 @@ impl State {
                     | Kind::Multi
                     | Kind::List
                     | Kind::Detail
+                    | Kind::Graph3d
             ) && !spec.label.is_empty();
             let caption = if labelled {
                 CreateWindowExW(
@@ -448,6 +453,11 @@ impl State {
                 caption_font,
                 surface,
                 caption_surface,
+                graph: if spec.kind == Kind::Graph3d {
+                    Some(graph_view::View::attach(hwnd, &spec.value)?)
+                } else {
+                    None
+                },
                 spec: spec.clone(),
                 serial: 0,
                 rect: (0, 0, 0, 0),
@@ -573,6 +583,9 @@ impl State {
             if protected {
                 c.value = w.spec.value.clone();
                 c.choices = w.spec.choices.clone();
+            }
+            if let Some(graph) = w.graph.as_mut() {
+                graph.update(w.hwnd, &c.value, self.theme == Theme::Dark);
             }
             if first || c.enabled != w.spec.enabled {
                 EnableWindow(w.hwnd, i32::from(c.enabled));
@@ -847,6 +860,7 @@ impl State {
                                 | Kind::Multi
                                 | Kind::List
                                 | Kind::Detail
+                                | Kind::Graph3d
                         )
                 };
                 let w = if old
@@ -1297,6 +1311,7 @@ impl State {
                         * c.zoom)
                         .round() as i32;
                     let height = match c.kind {
+                        Kind::Graph3d => line * c.lines.unwrap_or(20) as i32 + self.scale(12),
                         Kind::Detail if matches!(c.role, Role::Incoming | Role::Outgoing) => {
                             self.chat_height(&self.widgets[id], cw)
                         }
@@ -2115,6 +2130,13 @@ impl State {
                 return;
             }
             let mut event = match w.spec.kind {
+                Kind::Graph3d if code == graph_view::CHANGED => {
+                    let Some(selected) = w.graph.as_ref().and_then(|graph| graph.selected.clone())
+                    else {
+                        return;
+                    };
+                    json!({"type":"change","id":id,"value":selected})
+                }
                 Kind::Button if code == BN_CLICKED => json!({"type":"click","id":id}),
                 Kind::Check if code == BN_CLICKED => {
                     json!({"type":"change","id":id,"value":SendMessageW(hwnd,BM_GETCHECK,0,0)==BST_CHECKED as isize})
@@ -2159,7 +2181,7 @@ impl State {
             };
             self.serial += 1;
             event["serial"] = json!(self.serial);
-            if event["type"] == "change" {
+            if event["type"] == "change" && w.spec.kind != Kind::Graph3d {
                 w.serial = self.serial;
                 w.spec.value = event["value"].clone();
             }

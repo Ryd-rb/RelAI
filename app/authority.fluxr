@@ -3,7 +3,29 @@ fluxr 1
 fn chat_git_tool 1 name uint bool do 0 1
   ret or call same 2 name call str 1 utf8 "git.stage" or call same 2 name call str 1 utf8 "git.commit" call same 2 name call str 1 utf8 "git.branch"
 
-fn allowed_tool 3 j uint name uint arguments uint uint do 5 role uint body uint refs uint aid uint sid uint 23
+fn improvement_receipt_ok 2 reader uint receipt_job uint bool do 0 1
+  ret not call same 2 call nth 2 call query 2 call str 1 @text r#"
+    SELECT 1 FROM jobs reader JOIN jobs owner ON owner.project=reader.project
+      AND owner.request=reader.request AND owner.revision=reader.revision
+    WHERE reader.id=?1 AND owner.id=?2 AND owner.kind='tool' AND owner.state='accepted'
+      AND owner.input->>'$.arguments.arguments.host_path' IS NULL
+      AND NOT EXISTS(SELECT 1 FROM json_tree(owner.receipt) WHERE key='host_path' AND type!='null')
+  "# @build append 1 2 call arr 0 reader receipt_job 0 0u
+
+fn improvement_delivery_ok 2 reader uint delivery uint bool do 3 receipts uint receipt_job uint i int 4
+  set receipts call query 2 call str 1 @text r#"
+    SELECT DISTINCT value->>'$.arguments.id' AS job
+      FROM json_tree(?) WHERE key='tool_receipt' AND type='object'
+        AND value->>'$.tool'='job.receipt'
+  "# call append 2 call arr 0 delivery
+  set i 0
+  while lt i call size 1 receipts 3
+    set receipt_job call key 2 call nth 2 receipts i call str 1 utf8 "job"
+    if not call improvement_receipt_ok 2 reader receipt_job 1 ret false 0
+    next i
+  ret true
+
+fn allowed_tool 3 j uint name uint arguments uint uint do 5 role uint body uint refs uint aid uint sid uint 24
   if call reproduction_owner_operation 1 name 1
     ret call str 1 utf8 "Candidate reproduction runs from the Tools workspace."
   0
@@ -24,6 +46,9 @@ fn allowed_tool 3 j uint name uint arguments uint uint do 5 role uint body uint 
   0
   if and call same 2 role call str 1 utf8 "workflow_improver" not call has_ref 2 call resource 1 call str 1 utf8 "improver-tools.json" name 1
     ret call str 1 utf8 "Improvement scope excludes this operation."
+  0
+  if and call same 2 role call str 1 utf8 "workflow_improver" and call same 2 name call str 1 utf8 "job.receipt" not call improvement_receipt_ok 2 call key 2 j call str 1 utf8 "id" call key 2 arguments call str 1 utf8 "id" 1
+    ret call str 1 utf8 "Choose a tool receipt within this improvement's revision and source scope."
   0
   if or call same 2 name call str 1 utf8 "schedule.create" call same 2 name call str 1 utf8 "schedule.cancel" 1
     ret call str 1 utf8 "Schedule changes need a typed user instruction."

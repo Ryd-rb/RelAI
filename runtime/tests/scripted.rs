@@ -290,7 +290,27 @@ fn permanent_relay_script_finishes_once_and_recovers_the_same_improver() {
     let improver = next_model(&mut app);
     let info = details(&mut app, &project, &improver);
     assert_eq!(info["role"], "workflow_improver");
-    assert!(frame(&data, &improver).get("project_tools").is_none());
+    let input = frame(&data, &improver);
+    let tools = input["project_tools"].as_array().unwrap();
+    assert!(tools.iter().any(|entry| {
+        entry["tool"] == "workflow.publish" && entry["arguments"]["candidate"].is_string()
+    }));
+    assert!(!tools.iter().any(|entry| entry["tool"] == "patch.propose"));
+    assert_eq!(
+        input["improvement_context"],
+        json!({"model_attempts":4,"held_actions":0,"questions":0,
+               "tool_jobs":0,"tool_problems":0,"tool_evidence":[]})
+    );
+    assert!(
+        improver["transport"]
+            .to_string()
+            .contains("post-result review")
+    );
+    assert!(
+        !intake["transport"]
+            .to_string()
+            .contains("post-result review")
+    );
     assert_eq!(info["session"], improver_record.0);
     assert_eq!(improver["job"], improver_record.1);
     let published = events(&mut app, &project)
@@ -348,6 +368,32 @@ fn permanent_relay_script_finishes_once_and_recovers_the_same_improver() {
     reply(&mut app, &retry, &improvement).unwrap();
     reply(&mut app, &retry, &improvement).unwrap();
     assert!(app.invoke("poll", Value::Null).unwrap().is_null());
+    let dashboard = app.invoke("dashboard", json!({"project":project})).unwrap();
+    let frame = app
+        .invoke("desktop_frame", json!({"view":dashboard,"state":{}}))
+        .unwrap();
+    let activity = frame["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["label"] == "Agent activity")
+        .unwrap();
+    let opened = app
+        .invoke(
+            "desktop_event",
+            json!({"project":project,"state":{},"event":activity["event"]}),
+        )
+        .unwrap();
+    let frame = app
+        .invoke(
+            "desktop_frame",
+            json!({"view":dashboard,"state":opened["state"]}),
+        )
+        .unwrap();
+    assert!(frame["controls"].as_array().unwrap().iter().any(|c| {
+        c["label"] == "Workflow improver · No workflow change"
+            && c["value"] == "Read the verified result."
+    }));
     assert_eq!(count(&db, "SELECT count(*) FROM improvements"), 1);
     assert_eq!(
         count(

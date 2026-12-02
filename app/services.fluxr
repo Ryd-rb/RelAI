@@ -137,8 +137,12 @@ fn extra_run 3 pid uint toolname uint args uint uint do 10 root uint row uint ou
     ret call query 2 call str 1 utf8 "SELECT j.role,count(DISTINCT j.id) AS jobs,count(a.id) AS model_attempts FROM jobs j LEFT JOIN attempts a ON a.job=j.id WHERE j.project=? GROUP BY j.role" call append 2 call arr 0 pid
   0
   if call same 2 toolname call str 1 utf8 "workflow.find" 2
-    set discard call check 2 call decode 1 call str 1 utf8 "{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"minLength\":1}}}" args
-    ret call query 2 call str 1 utf8 "SELECT * FROM candidates WHERE project=?1 AND (?2 IS NULL OR state=?2) ORDER BY rowid DESC LIMIT 100" @build append 1 2 call arr 0 pid call key 2 args call str 1 utf8 "state"
+    set discard call check 2 call decode 1 call str 1 @text r#"{"type":"object","properties":{"state":{"type":"string","minLength":1},"operation":{"type":"string","minLength":1}}}"# args
+    ret call query 2 call str 1 @text r#"
+      SELECT c.*,v.version,v.baseline FROM candidates c LEFT JOIN candidate_versions v ON v.candidate=c.id
+      WHERE c.project=?1 AND (?2 IS NULL OR c.state=?2) AND (?3 IS NULL OR c.operation=?3)
+      ORDER BY c.rowid DESC LIMIT 100
+    "# @build append 1 3 call arr 0 pid call key 2 args call str 1 utf8 "state" call key 2 args call str 1 utf8 "operation"
   0
   if call same 2 toolname call str 1 utf8 "skill.find" 2
     set discard call check 2 call decode 1 call str 1 utf8 "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"active\":{\"type\":\"boolean\"}}}" args
@@ -172,7 +176,7 @@ fn extra_run 3 pid uint toolname uint args uint uint do 10 root uint row uint ou
     set sid call hash 1 call encode 1 call append 2 call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 pid call key 2 args call str 1 utf8 "operation" call key 2 args call str 1 utf8 "contract" call key 2 args call str 1 utf8 "source" call key 2 args call str 1 utf8 "version" call key 2 args call str 1 utf8 "baseline"
     set discard call query 2 call str 1 utf8 "INSERT OR IGNORE INTO candidates VALUES(?,?,?,?,?,?,'deferred')" call append 2 call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0 sid pid call key 2 args call str 1 utf8 "operation" call key 2 args call str 1 utf8 "description" call key 2 args call str 1 utf8 "evidence" call key 2 args call str 1 utf8 "checks"
     if not call same 2 call key 2 args call str 1 utf8 "version" 0u 1 set discard call query 2 call str 1 utf8 "INSERT INTO candidate_versions VALUES(?,?,?) ON CONFLICT(candidate) DO NOTHING" call append 2 call append 2 call append 2 call arr 0 sid call key 2 args call str 1 utf8 "version" call key 2 args call str 1 utf8 "baseline" 0
-    ret call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"state\":\"deferred\"}" call append 2 call arr 0 sid
+    ret call nth 2 call query 2 call str 1 utf8 "SELECT id AS candidate,state FROM candidates WHERE id=? AND project=?" @build append 1 2 call arr 0 sid pid 0
   0
   if call same 2 toolname call str 1 utf8 "dictionary.propose" 1
     ret call propose_wording 2 pid args

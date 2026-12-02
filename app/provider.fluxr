@@ -58,7 +58,18 @@ pub seal 1 arg uint uint do 21 j uint p uint rid uint role uint k uint presetval
        ORDER BY CAST(key AS INTEGER)
     "# call append 2 call arr 0 call resource 1 call str 1 utf8 "builtin_tools.json"
     set frame call put 3 frame call str 1 utf8 "project_tools" call append 2 call key 2 frame call str 1 utf8 "project_tools" call resource 1 call str 1 utf8 "knowledge_tool.json"
-  0
+  2
+    set frame call put 3 frame call str 1 utf8 "project_tools" call query 2 call str 1 @text r#"
+      WITH available(tool,description,arguments) AS (
+        SELECT value->>'$.id',value->>'$.description',value->'$.input' FROM json_each(?1)
+        UNION ALL
+        SELECT key,CASE type WHEN 'object' THEN value->>'$.description' ELSE value END,
+          CASE type WHEN 'object' THEN value->'$.input' END FROM json_each(?2)
+      )
+      SELECT tool,description,arguments AS "arguments:json" FROM available
+      WHERE tool IN (SELECT value FROM json_each(?3)) ORDER BY tool
+    "# @build append 1 3 call arr 0 call asset 1 call str 1 utf8 "builtin_tools.json" call asset 1 call str 1 utf8 "services.json" call asset 1 call str 1 utf8 "improver-tools.json"
+    set frame call put 3 frame call str 1 utf8 "improvement_context" call nth 2 call query 2 call asset 1 call str 1 utf8 "improvement-brief.sql" @build append 1 3 call arr 0 p call key 2 j call str 1 utf8 "request" call key 2 j call str 1 utf8 "revision" 0
   if call same 2 role call str 1 utf8 "discriminator" 2
     set frame call put 3 frame call str 1 utf8 "project_tools" call append 2 call key 2 frame call str 1 utf8 "project_tools" call resource 1 call str 1 utf8 "chat_patch_tool.json"
     set frame call put 3 frame call str 1 utf8 "project_tools" call add_refs 2 call key 2 frame call str 1 utf8 "project_tools" call query 2 call str 1 @text r#"
@@ -89,8 +100,9 @@ pub seal 1 arg uint uint do 21 j uint p uint rid uint role uint k uint presetval
     set schema_name call str 1 utf8 "discriminator"
   0
   0
-  if call same 2 role call str 1 utf8 "workflow_improver" 1
+  if call same 2 role call str 1 utf8 "workflow_improver" 2
     set schema_name call str 1 utf8 "improvement"
+    set system call cat 2 call cat 2 system call str 1 utf8 "\n" call asset 1 call str 1 utf8 "IMPROVEMENT.txt"
   0
   set contract call resource 1 call cat 2 call cat 2 call str 1 utf8 "protocol/" schema_name call str 1 utf8 ".json"
   set content call append 2 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"text\",\"text\":\"$0\"}" call append 2 call arr 0 call encode 1 frame

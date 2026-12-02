@@ -75,7 +75,7 @@ fn schedule_read_args 2 name uint action uint uint do 6 args uint discard uint p
     set discard call check 2 call decode 1 call str 1 @text r#"{"type":"object","properties":{"query":{"type":"string"},"active":{"type":"boolean"}}}"# args
   0
   if call same 2 name call str 1 utf8 "workflow.find" 1
-    set discard call check 2 call decode 1 call str 1 @text r#"{"type":"object","properties":{"state":{"type":"string","minLength":1}}}"# args
+    set discard call check 2 call decode 1 call str 1 @text r#"{"type":"object","properties":{"state":{"type":"string","minLength":1},"operation":{"type":"string","minLength":1}}}"# args
   0
   ret 0u
 

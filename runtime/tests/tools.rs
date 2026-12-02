@@ -142,6 +142,21 @@ fn publication_requires_a_reproduced_defect_and_preserves_the_same_receipt() {
     assert!(receipt["independent_check"]["failed"].is_string());
     assert!(receipt["independent_check"]["passed"].is_string());
     assert_eq!(receipt, f.call("tool_run", publish).unwrap()["value"]);
+    assert_eq!(
+        f.run("workflow.propose", args.clone())["value"]["state"],
+        "published"
+    );
+    let found = f.run(
+        "workflow.find",
+        json!({"operation":"increment","state":"published"}),
+    );
+    assert_eq!(found["value"][0]["id"], id);
+    assert_eq!(found["value"][0]["baseline"], baseline);
+    assert_eq!(found["value"][0]["version"], version);
+    assert_eq!(
+        f.run("workflow.find", json!({"operation":"different"}))["value"],
+        json!([])
+    );
     let mut other = args;
     other["baseline"] = version;
     assert_ne!(f.run("workflow.propose", other)["value"]["candidate"], id);
@@ -184,6 +199,16 @@ fn owner_reproduction_runs_directly_and_preserves_exact_candidate_proof() {
     .unwrap();
     db.execute("INSERT INTO candidates SELECT 'other-candidate',project,operation,description,evidence,checks,state FROM candidates WHERE id=?", [candidate.as_str().unwrap()]).unwrap();
     db.execute("INSERT INTO candidate_versions SELECT 'other-candidate',version,baseline FROM candidate_versions WHERE candidate=?", [candidate.as_str().unwrap()]).unwrap();
+    let other = f.propose(
+        "increment",
+        "fluxr 1\npub run 1 x int int ret add 1 x",
+        "integer.increment",
+    )["version"]
+        .clone();
+    assert_eq!(
+        f.call("tool_qualify", json!({"version":other})).unwrap()["active"],
+        true
+    );
     let publish = |id: &Value| json!({"tool":"workflow.publish","arguments":{"candidate":id,"request":"repro-closed"}});
     let verified = || {
         let mut stmt = db
@@ -269,8 +294,29 @@ fn owner_reproduction_runs_directly_and_preserves_exact_candidate_proof() {
         f.call("tool_run", publish(&json!("other-candidate")))
             .is_err()
     );
+    assert_eq!(
+        f.run("increment", json!([{"i64":42}]))["value"],
+        json!({"i64":42})
+    );
+    f.call(
+        "tool_promote",
+        json!({"tool":"increment","version":other,"expected":baseline}),
+    )
+    .unwrap();
+    let stale = f.call("tool_run", publish(&candidate)).unwrap_err();
+    assert!(format!("{stale:#}").contains("Expected default is stale"));
+    assert_eq!(count("SELECT count(*) FROM publications"), 0);
+    assert_eq!(f.run("increment", json!([{"i64":42}]))["version"], other);
+    f.call(
+        "tool_promote",
+        json!({"tool":"increment","version":baseline,"expected":other}),
+    )
+    .unwrap();
     let published = f.call("tool_run", publish(&candidate)).unwrap()["value"].clone();
     assert!(published.get("independent_check").is_none());
+    let subsequent = f.run("increment", json!([{"i64":42}]));
+    assert_eq!(subsequent["version"], correction);
+    assert_eq!(subsequent["value"], json!({"i64":43}));
     assert_eq!(
         published["owner_reproduction"],
         json!({

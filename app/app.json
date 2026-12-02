@@ -59,6 +59,7 @@
   ],
   "assets": [
     "SYSTEM.txt",
+    "IMPROVEMENT.txt",
     "builtin_operations.json",
     "builtin_tools.json",
     "chat_history.sql",
@@ -82,6 +83,7 @@
     "graph_snapshots.sql",
     "graph_widgets.json",
     "improver-tools.json",
+    "improvement-brief.sql",
     "media.json",
     "network-tools.json",
     "notebook_source.sql",

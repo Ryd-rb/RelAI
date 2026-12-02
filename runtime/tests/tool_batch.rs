@@ -117,8 +117,8 @@ impl Harness {
             )
             .unwrap()
     }
-    fn delivery(&self, job: &Value) -> Value {
-        let input: Value = serde_json::from_slice(
+    fn frame(&self, job: &Value) -> Value {
+        serde_json::from_slice(
             &fs::read(
                 self.data
                     .join("turns")
@@ -127,8 +127,10 @@ impl Harness {
             )
             .unwrap(),
         )
-        .unwrap();
-        input["delivery"].clone()
+        .unwrap()
+    }
+    fn delivery(&self, job: &Value) -> Value {
+        self.frame(job)["delivery"].clone()
     }
 }
 fn tool(name: &str, args: Value) -> Value {
@@ -649,9 +651,32 @@ fn a_background_improvement_keeps_its_legacy_single_tool_continuation() {
     let mut h = Harness::new();
     h.submit(json!({}));
     let first = h.provider();
-    h.respond(&first,json!([{"type":"RESULT","summary":"Read the findings.","result_kind":"final","findings":"Project reviewed.","evidence":[],"outcome":null}]),"complete_when");
+    h.respond(
+        &first,
+        json!([tool("fs.read", json!({"path":"missing.txt"}))]),
+        "wait_for",
+    );
+    let missing = h.local();
+    h.app
+        .invoke(
+            "tool_done",
+            json!({
+                "job":missing["job"],"state":missing["state"],"error":"Missing fixture"
+            }),
+        )
+        .unwrap();
+    let follow_up = h.provider();
+    h.respond(&follow_up,json!([{"type":"RESULT","summary":"Read the findings.","result_kind":"final","findings":"The requested source was unavailable.","evidence":[],"outcome":null}]),"complete_when");
     let background = h.provider();
     let assignment = h.delivery(&background);
+    let brief = h.frame(&background)["improvement_context"].clone();
+    assert_eq!(brief["model_attempts"], 2);
+    assert_eq!(brief["tool_jobs"], 1);
+    assert_eq!(brief["tool_problems"], 1);
+    assert_eq!(brief["tool_evidence"][0]["job"], missing["job"]);
+    assert_eq!(brief["tool_evidence"][0]["tool"], "fs.read");
+    assert_eq!(brief["tool_evidence"][0]["outcome"], "error");
+    assert!(!brief.to_string().contains("Missing fixture"));
     h.respond(
         &background,
         json!([tool("data.summarize", json!({"values":[2,4,6]}))]),
@@ -662,6 +687,7 @@ fn a_background_improvement_keeps_its_legacy_single_tool_continuation() {
     h.done(&local, &receipt);
     let continuation = h.provider();
     let delivery = h.delivery(&continuation);
+    assert_eq!(h.frame(&continuation)["improvement_context"], brief);
     assert_eq!(delivery["tool_receipt"], receipt);
     assert_eq!(delivery["original_assignment"], assignment);
     assert!(delivery["tool_batch_source"].is_null());
@@ -675,4 +701,105 @@ fn a_background_improvement_keeps_its_legacy_single_tool_continuation() {
         )
         .unwrap();
     assert_eq!(role, "workflow_improver");
+}
+
+#[test]
+fn improvement_reads_project_checks_within_its_own_source_scope() {
+    let mut h = Harness::new();
+    let external = h.temp.path().join("selected.txt");
+    let secret = "Fixture selected only for the foreground session";
+    fs::write(&external, secret).unwrap();
+    let sub = h.submit(json!({}));
+    h.app.invoke("source_access", json!({
+        "project":h.project,"request":sub["request"],"revision":1,"op":"allow","host_path":external
+    })).unwrap();
+    let first = h.provider();
+    h.respond(
+        &first,
+        json!([tool(
+            "verify.format",
+            json!({"source":"not checked source"})
+        )]),
+        "wait_for",
+    );
+    let format_job = h.local();
+    let failed = h.execute(&format_job);
+    assert!(failed["value"]["error"].is_string());
+    h.done(&format_job, &failed);
+    let follow_up = h.provider();
+    h.respond(
+        &follow_up,
+        json!([tool("fs.read", json!({"host_path":external}))]),
+        "wait_for",
+    );
+    let source_job = h.local();
+    let selected = h.execute(&source_job);
+    assert_eq!(selected["value"]["text"], secret);
+    h.done(&source_job, &selected);
+    let follow_up = h.provider();
+    h.respond(&follow_up,json!([{"type":"RESULT","summary":"Project checked.","result_kind":"final","findings":"The requested checks finished.","evidence":[],"outcome":null}]),"complete_when");
+
+    let improvement = h.provider();
+    let frame = h.frame(&improvement);
+    let context = &frame["improvement_context"];
+    assert_eq!(context["tool_jobs"], 2);
+    assert_eq!(context["tool_problems"], 1);
+    assert_eq!(context["tool_evidence"][0]["job"], format_job["job"]);
+    assert_eq!(context["tool_evidence"][0]["outcome"], "failed_check");
+    assert!(!frame.to_string().contains(secret));
+    h.respond(
+        &improvement,
+        json!([
+            tool("job.receipt", json!({"id":source_job["job"]})),
+            tool("job.receipt", json!({"id":format_job["job"]}))
+        ]),
+        "wait_for",
+    );
+    let read = h.local();
+    assert_eq!(read["arguments"]["arguments"]["id"], format_job["job"]);
+    let receipt = h.execute(&read);
+    assert_eq!(receipt["value"][0]["receipt"], failed);
+    h.done(&read, &receipt);
+    let resumed = h.provider();
+    assert!(!h.frame(&resumed).to_string().contains(secret));
+    assert_eq!(
+        h.sql()
+            .query_row(
+                "SELECT count(*) FROM actions WHERE job=? AND state='held'",
+                [improvement["job"].as_str().unwrap()],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap(),
+        1
+    );
+
+    // A turn sealed by an earlier release may already have the nested receipt.
+    let legacy_receipt = h
+        .app
+        .invoke(
+            "tool_run",
+            json!({
+                "project":h.project,"tool":"job.receipt","arguments":{"id":source_job["job"]}
+            }),
+        )
+        .unwrap();
+    let sql = h.sql();
+    let resumed_id = resumed["job"].as_str().unwrap();
+    sql.execute(
+        "UPDATE jobs SET state='sealed',
+         seal=json_set(seal,'$.selection.delivery.original_assignment.tool_receipt',json(?1))
+         WHERE id=?2",
+        (legacy_receipt.to_string(), resumed_id),
+    )
+    .unwrap();
+    h.app.invoke("poll", Value::Null).unwrap();
+    let (state, attempts): (String, i64) = sql
+        .query_row(
+            "SELECT state,(SELECT count(*) FROM attempts WHERE job=jobs.id) FROM jobs WHERE id=?",
+            [resumed_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(state, "held");
+    assert_eq!(attempts, 1, "The sealed legacy turn must not be sent again");
 }

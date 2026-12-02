@@ -23,7 +23,7 @@ pub hold 1 arg uint uint do 2 j uint discard uint 6
   set discard call audit 3 call key 2 j call str 1 utf8 "project" call str 1 utf8 "Job held" call put 3 arg call str 1 utf8 "request" call key 2 j call str 1 utf8 "request"
   ret 0u
 
-pub poll 1 arg uint uint do 9 files uint f uint j uint jid uint attempt uint count uint discard uint finalrow uint i int 24
+pub poll 1 arg uint uint do 9 files uint f uint j uint jid uint attempt uint count uint discard uint finalrow uint i int 25
   set discard call advance_previous_requests 0
   set discard call query 2 call str 1 utf8 "UPDATE jobs SET state='queued',reason=NULL WHERE state='waiting' AND revision=(SELECT revision FROM requests r WHERE r.id=jobs.request AND r.state='open') AND NOT EXISTS(SELECT 1 FROM current_prerequisites c WHERE c.job=jobs.id AND c.satisfied=0)" call arr 0
   set files call query 2 call str 1 @text r#"
@@ -57,6 +57,9 @@ pub poll 1 arg uint uint do 9 files uint f uint j uint jid uint attempt uint cou
   if call same 2 call key 2 j call str 1 utf8 "state" call str 1 utf8 "queued" 2
     set discard call query 2 call str 1 utf8 "UPDATE jobs SET state='sealing' WHERE id=?" call append 2 call arr 0 jid
     ret call shape 2 call str 1 utf8 "{\"local\":\"seal\",\"job\":\"$0\"}" call append 2 call arr 0 jid
+  0
+  if and call same 2 call key 2 j call str 1 utf8 "role" call str 1 utf8 "workflow_improver" not call improvement_delivery_ok 2 jid call key 2 call key 2 call key 2 j call str 1 utf8 "sealed" call str 1 utf8 "selection" call str 1 utf8 "delivery" 1
+    ret call hold 1 call shape 2 call str 1 @text r#"{"job":"$0","error":"An improvement receipt is outside the current source scope"}"# call append 2 call arr 0 jid
   0
   set count call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM attempts WHERE job=?" call append 2 call arr 0 jid 0 call str 1 utf8 "n"
   if le 3 call number 1 count 1

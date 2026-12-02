@@ -64,6 +64,10 @@ WITH scope AS (
              WHEN j.state='publishing' THEN 'Queued'
              WHEN j.state IN ('held','uncertain') THEN 'Needs attention'
              WHEN s.state='cancelled' THEN 'Stopped'
+             WHEN a.state='reported' THEN CASE a.payload->>'$.outcome'
+                  WHEN 'published' THEN 'Correction published'
+                  WHEN 'deferred' THEN 'Candidate deferred'
+                  ELSE 'No workflow change' END
              WHEN s.state='completed' AND m.session=s.discriminator THEN
                   CASE WHEN EXISTS(SELECT 1 FROM finals f WHERE f.request=s.id AND f.released=1)
                        THEN 'Answer sent' ELSE 'Saving answer' END
@@ -83,7 +87,7 @@ WITH scope AS (
              WHERE owner.session=m.session AND owner.state='accepted'
                AND mu.summary NOT IN ('Connecting to provider…','Provider started. Waiting for a response…')
              ORDER BY owner.sequence DESC LIMIT 1) AS last_update,
-           substr(single_line(coalesce(a.payload->>'$.summary','')),1,220) AS report,
+           substr(single_line(coalesce(nullif(a.payload->>'$.summary',''),a.payload->>'$.findings','')),1,220) AS report,
            (SELECT group_concat(step, ' · ') FROM (
                SELECT step||coalesce(outcome,'') AS step FROM tool_steps
                 WHERE session=m.session ORDER BY sequence DESC LIMIT 3)) AS recent_tools
@@ -92,7 +96,10 @@ WITH scope AS (
       LEFT JOIN attempts t ON t.id=j.attempt
       LEFT JOIN model_updates u ON u.attempt=t.id
       LEFT JOIN branches b ON b.id=m.session AND b.request=s.id AND b.revision=s.revision
-      LEFT JOIN actions a ON a.id=b.report
+      LEFT JOIN actions a ON a.id=coalesce(b.report,(
+        SELECT report.id FROM actions report JOIN scoped_jobs owner ON owner.id=report.job
+        WHERE owner.session=m.session AND report.state='reported' AND report.kind='RESULT'
+        ORDER BY owner.sequence DESC,report.rowid DESC LIMIT 1))
 )
 SELECT session,name,status,
        request_state='open' OR EXISTS(SELECT 1 FROM agent running
@@ -104,6 +111,7 @@ SELECT session,name,status,
   FROM agent
  WHERE request_state='open' OR EXISTS(SELECT 1 FROM agent activity
           WHERE activity.assignment IS NOT NULL OR activity.observed OR activity.last_update IS NOT NULL
+             OR activity.report!=''
              OR activity.current_update IS NOT NULL OR activity.recent_tools IS NOT NULL
              OR activity.job_state IN ('running','executing','queued','sealing','sealed','publishing','held','uncertain'))
  ORDER BY position

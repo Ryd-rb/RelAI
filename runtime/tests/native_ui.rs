@@ -345,7 +345,7 @@ fn starter_prompts_focus_an_editable_draft_without_sending_or_overwriting() {
     let mut ui = Desktop::open();
     ui.control("Start a conversation", "heading");
     ui.control("Relay · project", "heading");
-    ui.control("Enter to send · Shift+Enter for a new line", "label");
+    ui.control("Enter for a new line · Shift+Enter to send", "label");
     let starter = ui.control("Find how to run it", "button");
     assert_eq!(starter["enabled"], true);
     ui.type_message(" \n ");

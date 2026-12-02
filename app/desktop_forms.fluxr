@@ -115,7 +115,7 @@ fn ui_form 3 state uint pid uint spec uint uint do 21 ready uint scope uint fiel
     ret scope
   0
   if call same 2 call key 2 spec call str 1 utf8 "draft" call decode 1 call str 1 utf8 "true" 1
-    set discard call ui_emit 1 call shape 2 call str 1 @text r#"{"id":"$0","kind":"label","role":"muted","area":"composer","label":"Enter to send · Shift+Enter for a new line"}"# call append 2 call arr 0 call cat 2 scope call str 1 utf8 "/shortcuts"
+    set discard call ui_emit 1 call shape 2 call str 1 @text r#"{"id":"$0","kind":"label","role":"muted","area":"composer","label":"Enter for a new line · Shift+Enter to send"}"# call append 2 call arr 0 call cat 2 scope call str 1 utf8 "/shortcuts"
   0
   if or not call same 2 call key 2 dest call str 1 utf8 "hint" 0u not call same 2 call key 2 call key 2 dest call str 1 utf8 "bind" call str 1 utf8 "follow" 0u 1
     set discard call ui_button 4 call cat 2 call cat 2 scope call str 1 utf8 "/" call str 1 utf8 "fresh" call str 1 utf8 "New topic" call decode 1 call str 1 utf8 "{\"action\":\"nav\",\"patch\":{\"view\":\"relay\",\"reply\":null,\"steer\":null,\"follow\":null,\"fresh\":true,\"older\":null,\"newer\":null}}" call ui_merge 2 area call shape 2 call str 1 utf8 "{\"role\":\"quiet\",\"width\":100,\"row\":\"$0\"}" call append 2 call arr 0 call cat 2 call cat 2 scope call str 1 utf8 "/" call str 1 utf8 "actions"

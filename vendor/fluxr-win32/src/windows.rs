@@ -53,15 +53,8 @@ fn section_key(c: &Control) -> Option<&str> {
 use windows_sys::Win32::UI::Input::Ime::{
     GCS_COMPSTR, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext,
 };
-fn enter_sends(
-    ctrl: bool,
-    shift: bool,
-    alt: bool,
-    repeat: bool,
-    designated: bool,
-    composing: bool,
-) -> bool {
-    !composing && !alt && !repeat && (ctrl || designated && !shift)
+fn enter_shortcut(ctrl: bool, shift: bool, alt: bool, designated: bool, composing: bool) -> bool {
+    !composing && !alt && (ctrl || designated && shift)
 }
 fn composing(w: &Widget) -> bool {
     unsafe {
@@ -2983,8 +2976,8 @@ pub(super) fn run(
                         s.composer.as_ref() == Some(id) && w.spec.kind == Kind::Multiline
                     });
                     let ime = focused.is_some_and(|(_, w)| composing(w));
-                    let shortcut = enter_sends(ctrl, shift, alt, repeat, designated, ime);
-                    let default = if shortcut || repeat && (ctrl || designated && !shift) && !ime {
+                    let shortcut = enter_shortcut(ctrl, shift, alt, designated, ime);
+                    let default = if shortcut {
                         s.default
                             .as_ref()
                             .and_then(|id| s.widgets.get(id))
@@ -3003,10 +2996,12 @@ pub(super) fn run(
                             .flatten()
                     });
                     if let Some(button) = button {
-                        if !repeat && IsWindowEnabled(button) != 0 {
-                            SendMessageW(button, BM_CLICK, 0, 0);
-                        } else if shortcut && designated {
-                            s.pending_keyboard_activation(button, focus);
+                        if !repeat {
+                            if IsWindowEnabled(button) != 0 {
+                                SendMessageW(button, BM_CLICK, 0, 0);
+                            } else if shortcut && designated {
+                                s.pending_keyboard_activation(button, focus);
+                            }
                         }
                         continue;
                     }
@@ -4612,15 +4607,15 @@ mod tests {
         }
     }
     #[test]
-    fn composer_enter_policy_preserves_modifiers_repeats_and_ime() {
-        assert!(enter_sends(false, false, false, false, true, false));
-        assert!(!enter_sends(false, true, false, false, true, false));
-        assert!(!enter_sends(false, false, false, false, false, false));
-        assert!(!enter_sends(false, false, false, false, true, true));
-        assert!(!enter_sends(true, false, false, false, true, true));
-        assert!(!enter_sends(false, false, true, false, true, false));
-        assert!(!enter_sends(false, false, false, true, true, false));
-        assert!(enter_sends(true, false, false, false, false, false));
+    fn composer_enter_shortcut_requires_shift_or_ctrl_and_respects_ime() {
+        assert!(!enter_shortcut(false, false, false, true, false));
+        assert!(enter_shortcut(false, true, false, true, false));
+        assert!(!enter_shortcut(false, true, false, false, false));
+        assert!(!enter_shortcut(false, true, false, true, true));
+        assert!(!enter_shortcut(true, false, false, true, true));
+        assert!(!enter_shortcut(false, true, true, true, false));
+        assert!(enter_shortcut(true, false, false, true, false));
+        assert!(enter_shortcut(true, false, false, false, false));
     }
     #[test]
     fn hidden_conversation_footer_tail_history_wrap_and_compact_fallback() {

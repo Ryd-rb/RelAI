@@ -32,6 +32,9 @@ RelAI opts in to two additive frame fields. Both default to false.
   composer, and LB/RB scrolls history by three quarters of a viewport.
   Text entry uses the usual Windows keyboard.
 
+In the designated message composer, Enter inserts a new line and Shift+Enter
+activates Send. Ctrl+Enter also activates the default button.
+
 Controller sampling uses a 33-ms native timer, stops on application deactivation,
 and checks disconnected controller slots at most every two seconds. Connection
 and reactivation establish a button baseline, so a held button cannot activate

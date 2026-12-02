@@ -1,0 +1,18 @@
+fluxr 1
+
+pub test_source_definition_offsets_references_and_diagnostics 0  bool do 8 p uint discard uint sourceval uint definition uint spanval uint refsval uint diagnostic uint eventsval uint 15
+  set p call t_project 0
+  set sourceval call str 1 utf8 "// λ\nfn target() {}\nfn caller() { target(); }"
+  set discard call t_write 2 call str 1 utf8 "lib.rs" sourceval
+  set definition call t_tool 3 p call str 1 utf8 "code.definition" call decode 1 call str 1 utf8 "{\"path\":\"lib.rs\",\"language\":\"rust\",\"symbol\":\"target\"}"
+  set spanval call nth 2 call key 2 definition call str 1 utf8 "candidates" 0
+  set discard call t_equal 2 call slice 3 sourceval call number 1 call key 2 spanval call str 1 utf8 "start" call number 1 call key 2 spanval call str 1 utf8 "end" call str 1 utf8 "target"
+  set refsval call t_tool 3 p call str 1 utf8 "code.references" call decode 1 call str 1 utf8 "{\"path\":\"lib.rs\",\"language\":\"rust\",\"symbol\":\"target\"}"
+  set discard call require 2 eq call size 1 call key 2 refsval call str 1 utf8 "candidates" 1 call str 1 utf8 "checked test assertion failed"
+  set discard call t_write 2 call str 1 utf8 "broken.rs" call str 1 utf8 "fn {"
+  set diagnostic call t_tool 3 p call str 1 utf8 "code.diagnostics" call decode 1 call str 1 utf8 "{\"path\":\"broken.rs\",\"language\":\"rust\"}"
+  set discard call require 2 lt 0 call size 1 call key 2 diagnostic call str 1 utf8 "diagnostics" call str 1 utf8 "checked test assertion failed"
+  set eventsval call t_tool 3 p call str 1 utf8 "data.read_query" call decode 1 call str 1 utf8 "{\"template\":\"recent_events\",\"after\":0}"
+  set discard call t_equal 2 call key 2 call nth 2 eventsval 0 call str 1 utf8 "kind" call str 1 utf8 "Project opened"
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.read_query" call decode 1 call str 1 utf8 "{\"template\":\"any_other_query\"}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true

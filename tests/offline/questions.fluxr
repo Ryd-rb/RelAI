@@ -1,0 +1,233 @@
+fluxr 1
+
+pub test_blank_selected_answer_0_leaves_question_open 0  bool do 7 p uint discard uint first uint question uint row uint intake uint actions uint 14
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve the interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT id,session FROM questions ORDER BY rowid LIMIT 1" call arr 0 0
+  set question call key 2 row call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"answer\",\"text\":\"$0\",\"reply\":\"$1\"}" @build append 1 2 call arr 0 call str 1 utf8 "Buttons. private unrelated text" question call str 1 utf8 "project" p
+  set intake call t_next 0
+  set actions @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"MESSAGE\",\"summary\":\"Route selected answer.\",\"destination\":\"$0\",\"question\":\"$1\",\"payload\":\"$2\",\"revision\":1,\"attachments\":[]}" @build append 1 3 call arr 0 call key 2 row call str 1 utf8 "session" question call str 1 utf8 ""
+  set discard call t_respond 3 intake actions call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions WHERE state='open'" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE kind='message' AND input->>'$.answer_to' IS NOT NULL" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE kind='MESSAGE' AND state='held'" call integer 1 1
+  ret true
+
+pub test_blank_selected_answer_1_leaves_question_open 0  bool do 7 p uint discard uint first uint question uint row uint intake uint actions uint 14
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve the interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT id,session FROM questions ORDER BY rowid LIMIT 1" call arr 0 0
+  set question call key 2 row call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"answer\",\"text\":\"$0\",\"reply\":\"$1\"}" @build append 1 2 call arr 0 call str 1 utf8 "Buttons. \t private unrelated text" question call str 1 utf8 "project" p
+  set intake call t_next 0
+  set actions @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"MESSAGE\",\"summary\":\"Route selected answer.\",\"destination\":\"$0\",\"question\":\"$1\",\"payload\":\"$2\",\"revision\":1,\"attachments\":[]}" @build append 1 3 call arr 0 call key 2 row call str 1 utf8 "session" question call str 1 utf8 " \t"
+  set discard call t_respond 3 intake actions call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions WHERE state='open'" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE kind='message' AND input->>'$.answer_to' IS NOT NULL" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE kind='MESSAGE' AND state='held'" call integer 1 1
+  ret true
+
+pub test_blank_selected_answer_2_leaves_question_open 0  bool do 7 p uint discard uint first uint question uint row uint intake uint actions uint 14
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve the interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT id,session FROM questions ORDER BY rowid LIMIT 1" call arr 0 0
+  set question call key 2 row call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"answer\",\"text\":\"$0\",\"reply\":\"$1\"}" @build append 1 2 call arr 0 call str 1 utf8 "Buttons. 　 private unrelated text" question call str 1 utf8 "project" p
+  set intake call t_next 0
+  set actions @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"MESSAGE\",\"summary\":\"Route selected answer.\",\"destination\":\"$0\",\"question\":\"$1\",\"payload\":\"$2\",\"revision\":1,\"attachments\":[]}" @build append 1 3 call arr 0 call key 2 row call str 1 utf8 "session" question call str 1 utf8 " 　"
+  set discard call t_respond 3 intake actions call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions WHERE state='open'" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE kind='message' AND input->>'$.answer_to' IS NOT NULL" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE kind='MESSAGE' AND state='held'" call integer 1 1
+  ret true
+
+pub test_question_batch_persists_exact_order_and_survives_restart 0  bool do 5 p uint discard uint first uint before uint after uint 12
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve this interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set before call query 2 call str 1 utf8 "SELECT id,body->>'$.question' AS question,state FROM questions ORDER BY rowid" call arr 0
+  set discard call require 2 eq call size 1 before 2 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 before 0 call str 1 utf8 "question" call str 1 utf8 "Which button style?"
+  set discard call t_equal 2 call key 2 call nth 2 before 1 call str 1 utf8 "question" call str 1 utf8 "Which progress style?"
+  set discard call t_restart 0
+  set after call query 2 call str 1 utf8 "SELECT id,body->>'$.question' AS question,state FROM questions ORDER BY rowid" call arr 0
+  set discard call t_equal 2 before after
+  ret true
+
+pub test_question_batch_partial_answer_order_0 0  bool do 9 p uint discard uint first uint rowsval uint recipient uint delivery uint batchval uint question uint other uint 34
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve this interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set rowsval call query 2 call str 1 utf8 "SELECT id,body->>'$.question' AS question FROM questions ORDER BY rowid" call arr 0
+  set discard call require 2 eq call size 1 rowsval 2 call str 1 utf8 "checked test assertion failed"
+  set question call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set other call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set recipient call t_answer 4 p question call str 1 utf8 "Buttons." call str 1 utf8 "first-answer"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set batchval call key 2 delivery call str 1 utf8 "question_batch"
+  set discard call require 2 eq call size 1 batchval 2 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call size 1 call keys 1 call key 2 delivery call str 1 utf8 "reply_context" 8 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "question_id" call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "question_id" call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "state" call str 1 utf8 "answer_queued"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "answer" call str 1 utf8 "Buttons."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "state" call str 1 utf8 "open"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "answer" 0u
+  set discard call t_respond 3 recipient call arr 0 call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 2
+  set recipient call t_answer 4 p other call str 1 utf8 "Inline." call str 1 utf8 "second-answer"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set batchval call key 2 delivery call str 1 utf8 "question_batch"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "answer" call str 1 utf8 "Buttons."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "answer" call str 1 utf8 "Inline."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "state" call str 1 utf8 "answer_queued"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "state" call str 1 utf8 "answered"
+  set discard call require 2 not call same 2 call t_receive_error 3 recipient call arr 0 call str 1 utf8 "wait_for" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 recipient @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" call str 1 utf8 "Use buttons and inline progress." call str 1 utf8 "complete_when"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions WHERE state='answered'" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE state='held'" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM finals" call integer 1 1
+  ret true
+
+pub test_question_batch_partial_answer_order_1 0  bool do 9 p uint discard uint first uint rowsval uint recipient uint delivery uint batchval uint question uint other uint 34
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve this interface\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set rowsval call query 2 call str 1 utf8 "SELECT id,body->>'$.question' AS question FROM questions ORDER BY rowid" call arr 0
+  set discard call require 2 eq call size 1 rowsval 2 call str 1 utf8 "checked test assertion failed"
+  set question call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set other call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set recipient call t_answer 4 p question call str 1 utf8 "Inline." call str 1 utf8 "first-answer"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set batchval call key 2 delivery call str 1 utf8 "question_batch"
+  set discard call require 2 eq call size 1 batchval 2 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call size 1 call keys 1 call key 2 delivery call str 1 utf8 "reply_context" 8 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "question_id" call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "question_id" call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "state" call str 1 utf8 "answer_queued"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "answer" call str 1 utf8 "Inline."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "state" call str 1 utf8 "open"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "answer" 0u
+  set discard call t_respond 3 recipient call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]}]" call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 2
+  set recipient call t_answer 4 p other call str 1 utf8 "Buttons." call str 1 utf8 "second-answer"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set batchval call key 2 delivery call str 1 utf8 "question_batch"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "answer" call str 1 utf8 "Buttons."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "answer" call str 1 utf8 "Inline."
+  set discard call t_equal 2 call key 2 call nth 2 batchval 0 call str 1 utf8 "state" call str 1 utf8 "answer_queued"
+  set discard call t_equal 2 call key 2 call nth 2 batchval 1 call str 1 utf8 "state" call str 1 utf8 "answered"
+  set discard call require 2 not call same 2 call t_receive_error 3 recipient call arr 0 call str 1 utf8 "wait_for" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 recipient @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" call str 1 utf8 "Use buttons and inline progress." call str 1 utf8 "complete_when"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions WHERE state='answered'" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE state='held'" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM finals" call integer 1 1
+  ret true
+
+pub test_unrelated_question_envelope_cannot_expand_batch 0  bool do 8 p uint discard uint first uint rowsval uint recipient uint delivery uint firstq uint secondq uint 16
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set rowsval call query 2 call str 1 utf8 "SELECT id FROM questions ORDER BY rowid" call arr 0
+  set firstq call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set secondq call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set recipient call t_answer 4 p firstq call str 1 utf8 "Buttons." call str 1 utf8 "buttons"
+  set discard call t_respond 3 recipient call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose another detail.\",\"question\":\"A separate private decision?\",\"work\":\"Choose another detail\",\"choices\":[\"Yes\",\"No\"]}]" call str 1 utf8 "wait_for"
+  set recipient call t_answer 4 p secondq call str 1 utf8 "Inline." call str 1 utf8 "progress"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set discard call require 2 eq call size 1 call key 2 delivery call str 1 utf8 "question_batch" 2 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call contains 2 call encode 1 delivery call str 1 utf8 "A separate private decision?" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_receive_error 3 recipient call arr 0 call str 1 utf8 "wait_for" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 3
+  ret true
+
+pub test_legacy_null_choices_do_not_repeat_same_pending_question 0  bool do 6 p uint discard uint first uint rowsval uint recipient uint firstq uint 12
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[]}]" call str 1 utf8 "wait_for"
+  set rowsval call query 2 call str 1 utf8 "SELECT id FROM questions ORDER BY rowid" call arr 0
+  set firstq call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set discard call query 2 call str 1 utf8 "UPDATE questions SET body=json_set(body,'$.choices',NULL) WHERE id=?" @build append 1 1 call arr 0 call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set recipient call t_answer 4 p firstq call str 1 utf8 "Buttons." call str 1 utf8 "buttons"
+  set discard call t_respond 3 recipient call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[]}]" call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM events WHERE kind='ASK'" call integer 1 2
+  ret true
+
+pub test_singleton_context_and_new_question_identity 0  bool do 7 p uint discard uint first uint question uint recipient uint delivery uint rowsval uint 18
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Help\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[\"Buttons.\",\"Links.\"]}]" call str 1 utf8 "wait_for"
+  set question call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM questions ORDER BY rowid" call arr 0 0 call str 1 utf8 "id"
+  set recipient call t_answer 4 p question call str 1 utf8 "Buttons." call str 1 utf8 "answer"
+  set delivery call key 2 call t_turn 1 recipient call str 1 utf8 "delivery"
+  set discard call t_equal 2 call key 2 delivery call str 1 utf8 "question_batch" 0u
+  set discard call require 2 eq call size 1 call keys 1 call key 2 delivery call str 1 utf8 "reply_context" 8 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_receive_error 3 recipient call arr 0 call str 1 utf8 "wait_for" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 recipient call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[\"Buttons.\",\"Links.\"]}]" call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 2
+  set question call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM questions ORDER BY rowid DESC" call arr 0 0 call str 1 utf8 "id"
+  set recipient call t_answer 4 p question call str 1 utf8 "Links." call str 1 utf8 "answer-again"
+  set discard call t_equal 2 call key 2 call key 2 call t_turn 1 recipient call str 1 utf8 "delivery" call str 1 utf8 "question_batch" 0u
+  set discard call t_respond 3 recipient call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose a separate presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose presentation\",\"question\":\"Which style?\",\"work\":\"Choose presentation\",\"choices\":[\"Large buttons.\",\"Small buttons.\"]}]" call str 1 utf8 "wait_for"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 5
+  ret true
+
+pub test_unaddressed_tool_continuation_cannot_empty_wait 0  bool do 8 p uint discard uint first uint question uint recipient uint localval uint receipt uint continuation uint 16
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "note.txt" call str 1 utf8 "Context"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set question call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM questions ORDER BY rowid" call arr 0 0 call str 1 utf8 "id"
+  set recipient call t_answer 4 p question call str 1 utf8 "Buttons." call str 1 utf8 "answer"
+  set discard call t_respond 3 recipient @build append 1 1 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"note.txt\\\"}\"}" call str 1 utf8 "wait_for"
+  set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 localval call str 1 utf8 "local" call str 1 utf8 "tool_run"
+  set receipt call t_invoke 2 call str 1 utf8 "tool_run" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_done 2 localval receipt
+  set continuation call t_next 0
+  set discard call t_equal 2 call key 2 call key 2 call t_turn 1 continuation call str 1 utf8 "delivery" call str 1 utf8 "answer_to" 0u
+  set discard call require 2 not call same 2 call t_receive_error 3 continuation call arr 0 call str 1 utf8 "wait_for" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_worker_gets_only_selected_answer_without_private_canaries 0  bool do 12 p uint discard uint intake uint worker uint rowsval uint review uint reviewid uint body uint recipient uint addressed uint delivery uint question uint 26
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"request\",\"text\":\"Improve the interface\"}" call str 1 utf8 "project" p
+  set intake call t_next 0
+  set discard call t_respond 3 intake call decode 1 call str 1 utf8 "[{\"type\":\"TASK\",\"summary\":\"Choose the presentation.\",\"role\":\"planner\",\"assignment\":\"Plan interface changes\",\"deliverable\":\"A presentation plan\",\"criterion\":\"Use the requested styles\",\"constraints\":[],\"skills\":[],\"targets\":[],\"attachments\":[],\"prerequisites\":[],\"sources\":[]}]" call str 1 utf8 "wait_for"
+  set worker call t_next 0
+  set discard call t_respond 3 worker call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which button style?\",\"work\":\"Choose button presentation\",\"choices\":[\"Buttons.\",\"Links.\"]},{\"type\":\"ASK\",\"summary\":\"Choose the presentation.\",\"question\":\"Which progress style?\",\"work\":\"Choose progress presentation\",\"choices\":[\"Inline.\",\"Overlay.\"]}]" call str 1 utf8 "wait_for"
+  set rowsval call query 2 call str 1 utf8 "SELECT id,session FROM questions ORDER BY rowid" call arr 0
+  set review call t_next 0
+  set reviewid call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM reviews WHERE job=?" @build append 1 1 call arr 0 call key 2 review call str 1 utf8 "job" 0 call str 1 utf8 "id"
+  set body call shape 2 call str 1 utf8 "{\"version\":1,\"actions\":[],\"next\":\"wait_for\",\"review_id\":\"$0\",\"decision\":\"wait\",\"achieved\":[],\"remaining\":[\"$1\",\"$2\"]}" @build append 1 3 call arr 0 reviewid call key 2 call nth 2 rowsval 0 call str 1 utf8 "id" call key 2 call nth 2 rowsval 1 call str 1 utf8 "id"
+  set discard call t_send 2 review body
+  set discard call query 2 call str 1 utf8 "UPDATE questions SET body=json_set(body,'$.private_note','private-question-canary')" call arr 0
+  set question call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"mixed-answer\",\"text\":\"Buttons. PRIVATE_MIXED_SUBMISSION_CANARY\",\"reply\":\"$0\"}" @build append 1 1 call arr 0 question call str 1 utf8 "project" p
+  set intake call t_next 0
+  set recipient call key 2 call nth 2 rowsval 0 call str 1 utf8 "session"
+  set discard call t_respond 3 intake @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"MESSAGE\",\"summary\":\"Deliver only the selected answer.\",\"destination\":\"$0\",\"question\":\"$1\",\"payload\":\"Buttons.\",\"revision\":1,\"attachments\":[]}" @build append 1 2 call arr 0 recipient question call str 1 utf8 "wait_for"
+  set addressed call t_next 0
+  set delivery call key 2 call t_turn 1 addressed call str 1 utf8 "delivery"
+  set discard call t_equal 2 call key 2 delivery call str 1 utf8 "payload" call str 1 utf8 "Buttons."
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 delivery call str 1 utf8 "question_batch" 0 call str 1 utf8 "answer" call str 1 utf8 "Buttons."
+  set discard call require 2 not call contains 2 call encode 1 delivery call str 1 utf8 "PRIVATE_MIXED_SUBMISSION_CANARY" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call contains 2 call encode 1 delivery call str 1 utf8 "private-question-canary" call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 delivery call str 1 utf8 "question_batch" 1 call str 1 utf8 "state" call str 1 utf8 "open"
+  set discard call t_respond 3 addressed call arr 0 call str 1 utf8 "wait_for"
+  ret true

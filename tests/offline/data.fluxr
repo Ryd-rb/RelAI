@@ -1,0 +1,71 @@
+fluxr 1
+
+pub test_data_null_parse 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "data.parse" call decode 1 call str 1 utf8 "{\"text\":\"null\"}" call decode 1 call str 1 utf8 "null"
+  ret true
+
+pub test_data_csv_quoted_newline 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call t_equal 2 call key 2 call t_tool 3 p call str 1 utf8 "data.parse" call decode 1 call str 1 utf8 "{\"format\":\"csv\",\"text\":\"name,value\\r\\n\\\"a,b\\\",\\\"one\\nline\\\"\\r\\n\"}" call str 1 utf8 "rows" call decode 1 call str 1 utf8 "[[\"name\",\"value\"],[\"a,b\",\"one\\nline\"]]"
+  ret true
+
+pub test_data_transform_projection 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{\"a\":1,\"keep\":true},{\"a\":2,\"keep\":false}],\"filter\":{\"field\":\"keep\",\"value\":true},\"fields\":[\"a\"]}" call decode 1 call str 1 utf8 "[{\"a\":1}]"
+  ret true
+
+pub test_null_filter_distinguishes_absent 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{},{\"x\":null},{\"x\":1}],\"filter\":{\"field\":\"x\",\"value\":null}}" call decode 1 call str 1 utf8 "[{\"x\":null}]"
+  ret true
+
+pub test_transform_invalid_contract_0 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{},1,\"text\"]}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_transform_invalid_contract_1 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{\"x\":null}],\"fields\":\"x\"}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_transform_invalid_contract_2 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{\"x\":null}],\"fields\":{\"field\":\"x\"}}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_transform_invalid_contract_3 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{\"x\":null}],\"fields\":[\"x\",1]}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_transform_invalid_contract_4 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.transform" call decode 1 call str 1 utf8 "{\"rows\":[{\"x\":null}],\"filter\":{\"field\":\"x\"}}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_summarize_invalid_contract_0 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_summarize_invalid_contract_1 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{\"values\":null}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_summarize_invalid_contract_2 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{\"values\":{}}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_summarize_invalid_contract_3 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{\"values\":[1,\"x\"]}" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_summarize_exact_sum 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call t_equal 2 call key 2 call t_tool 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{\"values\":[2,-1,8]}" call str 1 utf8 "sum" call integer 1 9
+  ret true

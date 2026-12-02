@@ -1,10 +1,10 @@
 # RelAI
 
-RelAI opens an existing Windows project as a permanent local relay. Its application modules are checked FluxR 1. The desktop window uses graphite native Windows controls with indigo actions and periwinkle accents. Checked FluxR modules define its screens, actions, and state. Project files stay in their existing checkout. The default data directory is `%LOCALAPPDATA%\RelAI`.
+RelAI opens an existing Windows project as a permanent local relay. Its application modules are checked FluxR 1. The desktop window uses graphite native Windows controls with indigo actions and periwinkle accents. Checked FluxR modules define its screens, actions, and state. Project files stay in their existing checkout. RelAI stores requests, jobs, events, and graph records in `state.sqlite3` under `%LOCALAPPDATA%\RelAI` by default. A transaction commits related changes together, so the scheduler can resume from disk after a restart.
 
 ## Run on Windows
 
-Install Git, Rust with the MSVC build tools, PowerShell 7, and Codex CLI. Sign in to Codex with ChatGPT. From the repository run
+Install PowerShell 7 and Codex CLI. The launcher downloads the pinned Windows x64 FluxR host on first use, verifies its SHA-256 digest, and caches it under `%LOCALAPPDATA%\FluxR\releases`. Set `FLUXR_APP_HOST` to an executable path to use a development installation. Sign in to Codex with ChatGPT. From the repository run
 
 ```powershell
 pwsh -File .\Start-RelAI.ps1
@@ -63,11 +63,11 @@ pwsh -File .\Test-RelAI.ps1
 pwsh -File .\Start-RelAI.ps1 -CheckProvider
 ```
 
-The first command checks formatting, runs strict Clippy, and executes the offline integration suite. The Git transport fixture uses Python 3 and Git to run a disposable HTTPS reference server on loopback. The second command starts the local Codex service and runs two subscription checks. One verifies an attached word, final delivery and improvement in two model turns. The other resumes an existing upload question in a disposable project. It checks that RelAI routes the reply, reads the project README and returns its unique value within five model turns. Anthropic and Qwen integrations have not been exercised against endpoints.
+The first command runs checked FluxR cases under `tests/offline` and `tests/transport` against the application bundle. Each case starts with a temporary project and private state. Transport tests use loopback services. Install Git and Python 3 for the reference Git fixture. The second command starts the local Codex service and runs two subscription checks. One verifies an attached word, final delivery and improvement in two model turns. The other resumes an existing upload question in a disposable project. It checks that RelAI routes the reply, reads the project README and returns its unique value within five model turns. Anthropic and Qwen integrations have not been exercised against endpoints.
 
 ## Application and runtime
 
-The source under `app/` contains the checked FluxR relay, scheduler, provider adapters, dictionary, tools, and view definitions. The application manifest declares public commands, provider destinations, and permitted continuations. The host under `runtime/` supplies SQLite, the portable interpreter, operating-system services, codecs, and HTTP/JSON-RPC transport. The checked desktop modules turn dashboard data into keyed control descriptions and handle edits, navigation, and command results. The reusable FluxR Win32 library creates the native controls, handles Windows messages, and reuses controls across updates. The window and controller run on separate threads. [FluxR native window contract](https://github.com/Ryd-rb/FluxR-lang/blob/6fe5f1ce7cf77f672208b7e45e3e970eae3db0a7/docs/native-windows-ui.md) User-authored tools execute in a separate bounded portable invocation with no native imports.
+The source under `app/` contains the checked FluxR relay, scheduler, provider adapters, dictionary, tools, and view definitions. The application manifest declares public commands, provider destinations, and permitted continuations. FluxR supplies the portable VM, SQLite, file and Git transactions, document codecs, provider transports and native controls through its application host standard library. The runtime pin is in `fluxr-runtime.json`. The checked desktop modules turn dashboard data into keyed control descriptions and handle edits, navigation, and command results. The reusable FluxR Win32 library creates the native controls, handles Windows messages, and reuses controls across updates. The window and controller run on separate threads. [FluxR native window contract](https://github.com/Ryd-rb/FluxR-lang/blob/main/docs/native-windows-ui.md) User-authored tools execute in a separate bounded portable invocation with no native imports.
 
 Tools use stable dictionary entries. Promoting a qualified version checks the expected current default and its capability. It creates a new binding revision and preserves human-edited wording. A project's owner can review proposed wording changes in **Dictionary**. Changing a definition leaves executable versions under registry control.
 
@@ -77,7 +77,7 @@ Git staging consumes selected artifact versions. Commits preserve the existing i
 
 An owner can grant or revoke a live external file for a single request revision and session through **Tools → Changes → File changes → Select or revoke a live source**. Supply `op` (`allow`, `list`, or `revoke`), `request`, `revision`, and `host_path` for a file operation. The optional `session` defaults to the project's discriminator. A queued read rechecks the selection before issuing I/O and before admitting its result. A normal attachment captures the submitted bytes and keeps its original host path private.
 
-A skill package can include `relai-skill.json` with pinned `tool_refs` and `tool_drafts`. Installation retains the source, contract and test files. The user can inspect a draft and explicitly propose it through `skill_draft`. Installed packages can also be pinned to a commit and package directory from an approved fetch. [Package admission tests](runtime/tests/project_context.rs)
+A skill package can include `relai-skill.json` with pinned `tool_refs` and `tool_drafts`. Installation retains the source, contract and test files. The user can inspect a draft and explicitly propose it through `skill_draft`. Installed packages can also be pinned to a commit and package directory from an approved fetch. [FluxR application tests](tests/offline)
 
 The pinned FluxR language supports raw multiline UTF-8 text with `@text` and grouped accumulator calls with `@build`. The desktop views use both for control descriptions and queries. The compiler links entry points across source documents. Each entry retains its reachable functions and host signatures. The same interpreter runs the application and the separately bounded authored tools. [FluxR UTF-8 support](https://github.com/Ryd-rb/FluxR-lang/commit/69e1898934f8954f6f03a51bd7bc9ffc1ed3b620) · [FluxR application linker](https://github.com/Ryd-rb/FluxR-lang/commit/62e412b1b7aa34cad1c8472d7f974e0bfc111552)
 

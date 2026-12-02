@@ -1,0 +1,38 @@
+fluxr 1
+
+pub test_existing_project_reopens_same_relay 0  bool do 4 p uint discard uint first uint again uint 7
+  set p call t_project 0
+  set first call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 host test_root uint 0
+  set discard call t_restart 0
+  set again call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 host test_root uint 0
+  set discard call t_equal 2 first again
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM projects" call integer 1 1
+  ret true
+
+pub test_blank_submission_0_rejected 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"blank\",\"text\":\"\",\"attachments\":[]}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_blank_submission_1_rejected 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"blank\",\"text\":\" \\t\\r\\n\",\"attachments\":[]}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_blank_submission_2_rejected 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"blank\",\"text\":\" 　\",\"attachments\":[]}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_submission_key_is_idempotent_and_conflict_is_rejected 0  bool do 5 p uint discard uint inputval uint first uint again uint 8
+  set p call t_project 0
+  set inputval call put 3 call decode 1 call str 1 utf8 "{\"key\":\"same\",\"text\":\"Read note.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set first call t_invoke 2 call str 1 utf8 "submit" inputval
+  set again call t_invoke 2 call str 1 utf8 "submit" inputval
+  set discard call t_equal 2 call key 2 first call str 1 utf8 "id" call key 2 again call str 1 utf8 "id"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 inputval call str 1 utf8 "text" call str 1 utf8 "Different" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 1
+  ret true

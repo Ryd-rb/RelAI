@@ -1,143 +1,26 @@
 fluxr 1
 
-fn str 1 x0 list uint uint do 0  1
-  ret host text uint 1 list uint x0
-
 fn text_ready 1 value uint uint do 0 1
   ret call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT CASE WHEN length(trim(?1,char(9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288)))>0 THEN 'true' ELSE 'false' END AS \"ready:json\"" call append 2 call arr 0 value 0 call str 1 utf8 "ready"
 
 fn nonblank 1 value uint bool ret call same 2 call text_ready 1 value call decode 1 call str 1 utf8 "true"
 
-fn check_attachment_pressure 2 project uint items uint uint ret host check_attachment_pressure uint 2 uint project uint items
-fn directory_available 1 root uint bool ret host directory_available bool 1 uint root
-
-fn decode 1 x0 uint uint do 0  1
-  ret host parse uint 1 uint x0
-
-fn encode 1 x0 uint uint do 0  1
-  ret host stringify uint 1 uint x0
-
-fn integer 1 x0 int uint do 0  1
-  ret host int uint 1 int x0
-
-fn number 1 x0 uint int do 0  1
-  ret host number int 1 uint x0
-
-fn same 2 x0 uint x1 uint bool do 0  1
-  ret host same bool 2 uint x0 uint x1
-
-fn size 1 x0 uint int do 0  1
-  ret host size int 1 uint x0
-
-fn key 2 x0 uint x1 uint uint do 0  1
-  ret host get uint 2 uint x0 uint x1
-
-fn nth 2 x0 uint x1 int uint do 0  1
-  ret host at uint 2 uint x0 int x1
-
-fn put 3 x0 uint x1 uint x2 uint uint do 0  1
-  ret host put uint 3 uint x0 uint x1 uint x2
-
-fn append 2 x0 uint x1 uint uint do 0  1
-  ret host append uint 2 uint x0 uint x1
-
-fn shape 2 x0 uint x1 uint uint do 0  1
-  ret host template uint 2 uint x0 uint x1
-
-fn cat 2 x0 uint x1 uint uint do 0  1
-  ret host concat uint 2 uint x0 uint x1
-
-fn uid 0  uint do 0  1
-  ret host uuid uint 0
-
-fn hash 1 x0 uint uint do 0  1
-  ret host hash uint 1 uint x0
-
-fn require 2 x0 bool x1 uint uint do 0  1
-  ret host require uint 2 bool x0 uint x1
-
-fn asset 1 x0 uint uint do 0  1
-  ret host asset uint 1 uint x0
-
-fn query 2 x0 uint x1 uint uint do 0  1
-  ret host sql uint 2 uint x0 uint x1
-
-fn schema 1 x0 uint uint do 0  1
-  ret host schema uint 1 uint x0
-
-fn canonical 1 x0 uint uint do 0  1
-  ret host canonical uint 1 uint x0
-
+fn check_attachment_pressure 2 project uint items uint uint do 1 row uint 3
+  set row call nth 2 call query 2 call str 1 @text r#"
+    WITH files AS MATERIALIZED (
+      SELECT a.id,base64_json_sizes(a.encoded) AS sizes,f.value->>'$.text' AS is_text,
+             json_array_length(?2)-f.key AS weight
+      FROM json_each(?2) f JOIN artifacts a ON a.project=?1 AND a.id=f.value->>'$.id'
+    )
+    SELECT count(*) AS found,coalesce(sum(CASE WHEN is_text=1
+      THEN 4*(sizes->>0)+(18+weight)*(sizes->>1) ELSE (20+weight)*(sizes->>0)+2*(sizes->>1) END),0) AS pressure FROM files
+  "# @build append 1 2 call arr 0 project items 0
+  set row call put 3 row call str 1 utf8 "valid" call require 2 eq call number 1 call key 2 row call str 1 utf8 "found" call size 1 items call str 1 utf8 "Unavailable attachment"
+  ret call require 2 lt call number 1 call key 2 row call str 1 utf8 "pressure" 67108865 call str 1 utf8 "Attachments exceed the combined model delivery budget. Remove one or more files and try again."
 fn directory 2 x0 uint x1 uint uint do 0  1
   ret call cached_read 3 x0 x1 call str 1 utf8 "directory"
 
 fn readtext 2 x0 uint x1 uint uint do 0  1
   ret call cached_read 3 x0 x1 call str 1 utf8 "text"
 
-fn named 3 x0 uint x1 uint x2 uint uint do 0  1
-  ret host find_names uint 3 uint x0 uint x1 uint x2
-
-fn publish 2 x0 uint x1 uint uint do 0  1
-  ret host publish uint 2 uint x0 uint x1
-
-fn baseinfo 1 x0 uint uint do 0  1
-  ret host base64_info uint 1 uint x0
-
-fn lower 1 x0 uint uint do 0  1
-  ret host lower uint 1 uint x0
-
-fn contains 2 x0 uint x1 uint bool do 0  1
-  ret host contains bool 2 uint x0 uint x1
-
-fn slice 3 x0 uint x1 int x2 int uint do 0  1
-  ret host slice uint 3 uint x0 int x1 int x2
-
-fn pathjoin 2 x0 uint x1 uint uint do 0  1
-  ret host pathjoin uint 2 uint x0 uint x1
-
-fn check 2 x0 uint x1 uint uint do 0  1
-  ret host validate uint 2 uint x0 uint x1
-
-fn b64 1 x0 uint uint do 0  1
-  ret host base64 uint 1 uint x0
-
-fn arr 0  uint do 0  1
-  ret call decode 1 call str 1 utf8 "[]"
-
-fn obj 0  uint do 0  1
-  ret call decode 1 call str 1 utf8 "{}"
-
-fn resource 1 path uint uint do 0  1
-  ret call decode 1 call asset 1 path
-
-fn rawbytes 1 x0 uint list uint ret host bytes list uint 1 uint x0
 fn read64 2 root uint path uint uint ret call cached_read 3 root path call str 1 utf8 "base64"
-fn bundle 1 path uint uint ret host bundle uint 1 uint path
-fn frontmatter 1 body uint uint ret host frontmatter uint 1 uint body
-fn keys 1 value uint uint ret host keys uint 1 uint value
-fn matches 2 body uint vocab uint uint ret host matches uint 2 uint body uint vocab
-fn unpack_format 2 format uint encoded uint uint ret host decode_format uint 2 uint format uint encoded
-fn pack_format 2 format uint data uint uint ret host encode_format uint 2 uint format uint data
-fn ancestors 2 root uint targets uint uint ret host ancestors uint 2 uint root uint targets
-fn git_read 3 root uint op uint args uint uint ret host git_read uint 3 uint root uint op uint args
-fn stage 3 scope uint op uint args uint uint ret host stage uint 3 uint scope uint op uint args
-fn ontology_refresh 3 project uint root uint force uint uint ret host ontology_refresh uint 3 uint project uint root uint force
-fn ontology_widgets 2 project uint state uint uint ret host ontology_widgets uint 2 uint project uint state
-fn ontology_browse 2 project uint args uint uint ret host ontology_browse uint 2 uint project uint args
-fn ontology_recall 1 jobid uint uint ret host ontology_recall uint 1 uint jobid
-fn ontology_checkpoint 1 jobid uint uint ret host ontology_checkpoint uint 1 uint jobid
-fn ontology_record 1 jobid uint uint ret host ontology_record uint 1 uint jobid
-fn ontology_change 3 project uint args uint jobid uint uint ret host ontology_change uint 3 uint project uint args uint jobid
-fn syntax 2 language uint source uint uint ret host syntax uint 2 uint language uint source
-fn regex_spans 2 body uint pattern uint uint ret host regex_spans uint 2 uint body uint pattern
-fn worktree_prepare 2 root uint request uint uint ret host worktree_prepare uint 2 uint root uint request
-fn worktree_inspect 1 root uint uint ret host worktree_inspect uint 1 uint root
-fn git_prepare 2 root uint request uint uint ret host git_prepare uint 2 uint root uint request
-fn git_inspect 1 root uint uint ret host git_inspect uint 1 uint root
-fn validate_git_remote 2 url uint branch uint uint ret host validate_git_remote uint 2 uint url uint branch
-fn git_sha1 1 id uint uint ret host git_sha1 uint 1 uint id
-fn scoped_path 3 root uint path uint absolute uint uint ret host source_path uint 3 uint root uint path uint absolute
-fn file_range 2 encoded uint spec uint uint ret host byte_range uint 2 uint encoded uint spec
-fn patch_transform 1 arg uint uint ret host patch_transform uint 1 uint arg
-fn effect_inspect 1 arg uint uint ret host effect_inspect uint 1 uint arg
-fn prepare_chat_patch 2 root uint files uint uint ret host prepare_chat_patch uint 2 uint root uint files

@@ -91,11 +91,15 @@ pub control 1 arg uint uint do 7 p uint cmd uint jid uint j uint r uint discard 
     set discard call require 2 call same 2 discard call integer 1 1 call str 1 utf8 "Job is no longer retryable"
     ret call audit 3 p call str 1 utf8 "Retry queued" call shape 2 call str 1 utf8 "{\"job\":\"$0\"}" call append 2 call arr 0 jid
   0
-  if call same 2 cmd call str 1 utf8 "replace" 5
+  if call same 2 cmd call str 1 utf8 "replace" 9
     set j call nth 2 call query 2 call str 1 utf8 "SELECT j.*,j.input AS \"body:json\" FROM jobs j JOIN requests r ON r.id=j.request AND r.revision=j.revision WHERE j.id=? AND j.project=? AND j.state IN ('running','held','uncertain','sealed')" call append 2 call append 2 call arr 0 jid p 0
     set discard call require 2 not call same 2 j 0u call str 1 utf8 "Job cannot be replaced"
     set discard call check_delivery_budget 2 jid false
     set discard call query 2 call str 1 utf8 "UPDATE jobs SET state='superseded' WHERE id=?" call append 2 call arr 0 jid
-    ret call job 6 p call key 2 j call str 1 utf8 "request" call key 2 j call str 1 utf8 "session" call key 2 j call str 1 utf8 "role" call key 2 j call str 1 utf8 "kind" call key 2 j call str 1 utf8 "body"
+    set row call job 6 p call key 2 j call str 1 utf8 "request" call key 2 j call str 1 utf8 "session" call key 2 j call str 1 utf8 "role" call key 2 j call str 1 utf8 "kind" call key 2 j call str 1 utf8 "body"
+    set discard call query 2 call str 1 utf8 "INSERT INTO prerequisites(job,reference,kind) SELECT ?1,reference,kind FROM prerequisites WHERE job=?2" call append 2 call append 2 call arr 0 row jid
+    set discard call query 2 call str 1 utf8 "UPDATE jobs SET state='waiting',reason='Awaiting assignment prerequisites' WHERE id=? AND EXISTS(SELECT 1 FROM current_prerequisites WHERE job=jobs.id AND satisfied=0)" call append 2 call arr 0 row
+    set discard call query 2 call str 1 utf8 "UPDATE reviews SET job=? WHERE job=?" call append 2 call append 2 call arr 0 row jid
+    ret row
   0
   ret call require 2 false call str 1 utf8 "Unknown control"

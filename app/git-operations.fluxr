@@ -94,7 +94,7 @@ next i
 set requestval call put 3 requestval call str 1 utf8 "files" selected
 0
 
-set prepared call git_prepare 2 call key 2 p call str 1 utf8 "root" requestval
+set prepared call project_git_prepare 2 call key 2 p call str 1 utf8 "root" requestval
 set mid call uid 0
 set digestval call hash 1 call encode 1 prepared
 set discard call query 2 call str 1 utf8 "INSERT INTO git_mutations(id,project,operation,request,digest,state) VALUES(?,?,?,?,?,'planned')" call append 2 call append 2 call append 2 call append 2 call append 2 call arr 0  mid pid operation call encode 1 prepared digestval
@@ -214,3 +214,7 @@ ret call git_get 1 args
 0
 
 ret call git_propose 1 call put 3 args call str 1 utf8 "operation" toolname
+
+fn project_git_prepare 2 root uint args uint uint do 1 author uint 2
+  set author call ui_merge 2 call decode 1 call str 1 @text r#"{"name":"RelAI","email":"relai@localhost"}"# call ui_default 2 call key 2 args call str 1 utf8 "author" call obj 0
+  ret call git_prepare 2 root call put 3 args call str 1 utf8 "author" author

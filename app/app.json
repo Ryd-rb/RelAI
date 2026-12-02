@@ -1,5 +1,6 @@
 {
   "name": "RelAI",
+  "libraries": ["std/app"],
   "modules": [
     "bindings.fluxr",
     "store.fluxr",
@@ -73,6 +74,12 @@
     "chat_target.sql",
     "dictionary_workspace.json",
     "knowledge_tool.json",
+    "knowledge_edges.sql",
+    "knowledge_change.sql",
+    "knowledge_controls.sql",
+    "knowledge_forms.sql",
+    "knowledge_browse.sql",
+    "knowledge_recall.sql",
     "extended-tools.json",
     "glossary.json",
     "graph_changes.sql",
@@ -111,6 +118,7 @@
     "tool_selection.sql",
     "tools_workspace.json",
     "workspace_activity.sql",
+    "workspace_detail.sql",
     "workspace_management.sql",
     "workspace_terms.sql",
     "workspace_tree.sql",
@@ -346,6 +354,24 @@
         "git_diff_entry"
       ]
     }
+  },
+  "companion": {
+    "program": "codex",
+    "arguments": ["app-server","--listen","{url}","--ws-auth","capability-token","--ws-token-sha256","{token_sha256}"],
+    "url_env": "RELAI_CODEX_URL",
+    "token_file_env": "RELAI_CODEX_TOKEN_FILE",
+    "health_path": "/readyz"
+  },
+  "runtime": {
+    "scheduler": {"poll":"poll","progress":"model_progress","complete":"receive","failure":"hold"},
+    "transfers": {
+      "$smart":{"allow":["tool_run","remote","chat_git_push"],"resume":"guest_transfer_done"},
+      "$http":{"allow":["tool_run","chat_connector_write"],"resume":"guest_net_done"}
+    },
+    "connector_credentials":"RELAI_CONNECTOR_",
+    "git_credentials":"RELAI_GIT_",
+    "tracking_namespace":"relai",
+    "git_ca_file":"RELAI_GIT_CA_FILE"
   },
   "startup_recovery": [
     {

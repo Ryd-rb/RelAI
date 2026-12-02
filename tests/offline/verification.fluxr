@@ -1,0 +1,12 @@
+fluxr 1
+
+pub test_portable_checked_assertions_do_not_activate 0  bool do 3 p uint discard uint result uint 9
+  set p call t_project 0
+  set result call t_tool 3 p call str 1 utf8 "verify.format" call decode 1 call str 1 utf8 "{\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\"}"
+  set discard call t_equal 2 call key 2 result call str 1 utf8 "activated" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call key 2 call t_tool 3 p call str 1 utf8 "verify.test" call decode 1 call str 1 utf8 "{\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"arguments\":[{\"i64\":7}],\"expected\":{\"i64\":8}}" call str 1 utf8 "passed" call decode 1 call str 1 utf8 "true"
+  set result call t_tool 3 p call str 1 utf8 "verify.test" call decode 1 call str 1 utf8 "{\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"arguments\":[{\"i64\":7}],\"expected\":{\"i64\":99}}"
+  set discard call t_equal 2 call key 2 result call str 1 utf8 "passed" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call key 2 call key 2 result call str 1 utf8 "execution" call str 1 utf8 "value" call decode 1 call str 1 utf8 "{\"i64\":8}"
+  set discard call require 2 not call same 2 call key 2 call t_tool 3 p call str 1 utf8 "verify.lint" call decode 1 call str 1 utf8 "{\"source\":\"echo shell\",\"export\":\"run\"}" call str 1 utf8 "error" 0u call str 1 utf8 "checked test assertion failed"
+  ret true

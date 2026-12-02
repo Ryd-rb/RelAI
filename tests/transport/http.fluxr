@@ -1,0 +1,60 @@
+fluxr 1
+
+fn http_request 1 req uint uint ret host test_http uint 1 uint req
+fn http_status 2 req uint status int uint do 1 response uint 3
+  set response call http_request 1 req
+  set req call require 2 eq call number 1 call key 2 response call str 1 utf8 "status" status call encode 1 response
+  ret call key 2 response call str 1 utf8 "body"
+fn api_response 3 op uint body uint status int uint ret call http_status 2 call shape 2 call str 1 @text r#"{"path":"$0","body":"$1"}"# @build append 1 2 call arr 0 call cat 2 call str 1 utf8 "/api/" op body status
+fn api_call 2 op uint body uint uint ret call api_response 3 op body 200
+fn api_project 1 root uint uint ret call key 2 call api_call 2 call str 1 utf8 "open_project" call put 3 call obj 0 call str 1 utf8 "root" root call str 1 utf8 "id"
+
+pub test_loopback_authority_and_event_cursor 0 bool do 7 origin uint req uint pid uint first uint eventsval uint discard uint root uint 18
+  set origin host test_daemon uint 0
+  set root host test_root uint 0
+  set req call decode 1 call str 1 @text r#"{"method":"GET","path":"/"}"#
+  set first call http_status 2 req 200
+  set discard call require 2 and call contains 2 first call str 1 utf8 "POST /api/{operation}" call contains 2 first call str 1 utf8 "Authorization: Bearer" call str 1 utf8 "Missing local API instructions"
+  set discard call http_status 2 call put 3 req call str 1 utf8 "path" call str 1 utf8 "/assets/client.js" 404
+  set discard call http_status 2 call put 3 req call str 1 utf8 "path" call str 1 utf8 "/assets/style.css" 404
+  set req call shape 2 call str 1 @text r#"{"path":"/api/open_project","body":{"root":"$0"}}"# call append 2 call arr 0 root
+  set discard call http_status 2 call put 3 req call str 1 utf8 "auth" call decode 1 call str 1 utf8 "false" 403
+  set discard call http_status 2 call put 3 req call str 1 utf8 "origin" call str 1 utf8 "https://example.invalid" 403
+  set discard call http_status 2 call put 3 req call str 1 utf8 "host" call str 1 utf8 "invalid.local" 403
+  set pid call key 2 call http_status 2 call put 3 req call str 1 utf8 "origin" origin 200 call str 1 utf8 "id"
+  set req call put 3 call obj 0 call str 1 utf8 "project" pid
+  set first call api_call 2 call str 1 utf8 "events" call put 3 req call str 1 utf8 "after" call integer 1 0
+  set eventsval call key 2 first call str 1 utf8 "events"
+  set discard call t_equal 2 call key 2 call nth 2 eventsval 0 call str 1 utf8 "kind" call str 1 utf8 "Project opened"
+  set discard call api_response 3 call str 1 utf8 "poll" call obj 0 404
+  ret call same 2 call key 2 call api_call 2 call str 1 utf8 "events" call put 3 req call str 1 utf8 "after" call key 2 first call str 1 utf8 "cursor" call str 1 utf8 "events" call arr 0
+
+fn connector_register 5 pid uint url uint method uint properties uint credential uint uint do 1 definition uint 3
+  set definition call shape 2 call str 1 @text r#"{"name":"fixture","url":"$0","method":"$1","tool":"web.fetch","idempotency_header":"Idempotency-Key","schema":{"type":"object","properties":"$2","additionalProperties":false}}"# @build append 1 3 call arr 0 url method properties
+  set definition call put 3 definition call str 1 utf8 "credential" credential
+  ret call key 2 call api_call 2 call str 1 utf8 "connector" call shape 2 call str 1 @text r#"{"op":"register","project":"$0","definition":"$1"}"# @build append 1 2 call arr 0 pid definition call str 1 utf8 "id"
+fn connector_call 6 pid uint tool uint idval uint args uint grant uint code int uint ret call api_response 3 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"$1","arguments":{"connector":"$2","arguments":"$3","operation":"$4"}}"# @build append 1 5 call arr 0 pid tool idval args grant code
+fn connector_grant 3 pid uint idval uint args uint uint ret call key 2 call api_call 2 call str 1 utf8 "connector" call shape 2 call str 1 @text r#"{"op":"authorize","project":"$0","id":"$1","arguments":"$2"}"# @build append 1 3 call arr 0 pid idval args call str 1 utf8 "operation"
+
+pub test_connector_get_and_write_use_exact_grants_and_receipts 0 bool do 10 url uint pid uint rid uint wid uint grant uint args uint response uint discard uint records uint artifact uint 21
+  set url host test_endpoint uint 1 uint call decode 1 call str 1 @text r#"{"/read":{"body":"from fixture"},"/write":{"body":"accepted"},"/denied":{"status":404,"body":"private response"}}"#
+  set discard host test_daemon uint 0
+  set pid call api_project 1 host test_root uint 0
+  set rid call connector_register 5 pid call cat 2 url call str 1 utf8 "/read" call str 1 utf8 "GET" call obj 0 0u
+  set response call connector_call 6 pid call str 1 utf8 "web.fetch" rid call obj 0 0u 200
+  set artifact call key 2 response call str 1 utf8 "artifact"
+  set discard call t_equal 2 call key 2 artifact call str 1 utf8 "byte_length" call integer 1 12
+  set response call api_call 2 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"artifact.read","arguments":{"artifact":"$1"}}"# @build append 1 2 call arr 0 pid call key 2 artifact call str 1 utf8 "id"
+  set discard call require 2 call contains 2 call encode 1 response call str 1 utf8 "ZnJvbSBmaXh0dXJl" call str 1 utf8 "Missing response bytes"
+  set wid call connector_register 5 pid call cat 2 url call str 1 utf8 "/write" call str 1 utf8 "POST" call decode 1 call str 1 @text r#"{"amount":{"type":"integer"}}"# 0u
+  set args call put 3 call obj 0 call str 1 utf8 "amount" call integer 1 1
+  set discard call connector_call 6 pid call str 1 utf8 "connector.call" wid args 0u 400
+  set grant call connector_grant 3 pid wid args
+  set discard call connector_call 6 pid call str 1 utf8 "connector.call" wid call put 3 args call str 1 utf8 "amount" call integer 1 2 grant 400
+  set response call connector_call 6 pid call str 1 utf8 "connector.call" wid args grant 200
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "invocation" grant
+  set discard call connector_call 6 pid call str 1 utf8 "connector.call" wid args grant 400
+  set records host test_requests uint 0
+  set discard call t_equal 2 call key 2 call nth 2 records 1 call str 1 utf8 "body" call encode 1 args
+  set discard call require 2 lt 31 call size 1 call key 2 call nth 2 records 1 call str 1 utf8 "idempotency" call str 1 utf8 "Missing write idempotency key"
+  ret eq call size 1 records 2

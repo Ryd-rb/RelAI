@@ -1,0 +1,96 @@
+fluxr 1
+
+fn catalog_api 3 pid uint op uint args uint uint ret call t_invoke 2 op call put 3 args call str 1 utf8 "project" pid
+fn catalog_snapshot 1 pid uint uint ret call key 2 call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call obj 0 call str 1 utf8 "project" pid call str 1 utf8 "snapshot"
+fn catalog_layers 2 pid uint snapshot uint uint ret call t_invoke 2 call str 1 utf8 "graph_layers" call shape 2 call str 1 @text r#"{"project":"$0","snapshot":"$1"}"# @build append 1 2 call arr 0 pid snapshot
+fn catalog_search 3 pid uint snapshot uint term uint uint ret call t_tool 3 pid call str 1 utf8 "project.semantic_find" call shape 2 call str 1 @text r#"{"snapshot":"$0","query":"$1"}"# @build append 1 2 call arr 0 snapshot term
+fn repeated_text 2 n int item uint uint ret call key 2 call nth 2 call query 2 call str 1 @text r#"SELECT replace(hex(zeroblob(?1)),'00',?2) body"# @build append 1 2 call arr 0 call integer 1 n item 0 call str 1 utf8 "body"
+fn retained_passage 2 row uint body uint uint ret call t_equal 2 call key 2 row call str 1 utf8 "body" call slice 3 body call number 1 call key 2 row call str 1 utf8 "start" call number 1 call key 2 row call str 1 utf8 "end"
+
+pub test_semantic_find_uses_pinned_text_and_exact_utf8_offsets 0 bool do 6 pid uint sid uint body uint hit uint result uint discard uint 11
+  set pid call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 @text r#"{"op":"save","name":"Orchid","kind":"knowledge","definition":"Project codename"}"# call str 1 utf8 "project" pid
+  set body call str 1 utf8 "🚀\nThe Orchid design is ready.\n"
+  set discard call t_write 2 call str 1 utf8 "minutes.txt" body
+  set sid call catalog_snapshot 1 pid
+  set discard call t_write 2 call str 1 utf8 "minutes.txt" call str 1 utf8 "replaced"
+  set result call catalog_search 3 pid sid call str 1 utf8 "discuss Orchid"
+  set hit call nth 2 call key 2 result call str 1 utf8 "passages" 0
+  set discard call t_equal 2 call key 2 hit call str 1 utf8 "start" call integer 1 5
+  set discard call retained_passage 2 hit body
+  ret and call same 2 call key 2 hit call str 1 utf8 "path" call str 1 utf8 "minutes.txt" call same 2 call key 2 hit call str 1 utf8 "snapshot" sid
+
+pub test_semantic_find_pages_to_a_dense_unicode_tail 0 bool do 8 pid uint sid uint body uint result uint hit uint discard uint seq uint i int 16
+  set pid call t_project 0
+  set i 0
+  while lt i 128 3
+    set seq call encode 1 call integer 1 i
+    set discard call t_write 2 call cat 2 call cat 2 call str 1 utf8 "noise-" seq call str 1 utf8 ".txt" call cat 2 call str 1 utf8 "retained noise " seq
+    next i
+  set body call cat 2 call repeated_text 2 2200 call str 1 utf8 "å\n" call str 1 utf8 "unique Étage 759"
+  set discard call t_write 2 call str 1 utf8 "Étage.txt" body
+  set sid call catalog_snapshot 1 pid
+  set result call catalog_search 3 pid sid call str 1 utf8 "étage"
+  set discard call t_equal 2 call key 2 call key 2 result call str 1 utf8 "coverage" call str 1 utf8 "remaining" call integer 1 1
+  set discard call t_equal 2 call key 2 result call str 1 utf8 "passages" call arr 0
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 result call str 1 utf8 "paths" 0 call str 1 utf8 "path" call str 1 utf8 "Étage.txt"
+  set result call catalog_search 3 pid sid call str 1 utf8 "étage"
+  set discard call t_equal 2 call key 2 call key 2 result call str 1 utf8 "coverage" call str 1 utf8 "remaining" call integer 1 0
+  set hit call nth 2 call key 2 result call str 1 utf8 "passages" 0
+  set discard call retained_passage 2 hit body
+  set discard call t_equal 2 call key 2 hit call str 1 utf8 "path" call str 1 utf8 "Étage.txt"
+  ret call contains 2 call key 2 hit call str 1 utf8 "body" call str 1 utf8 "Étage"
+
+pub test_relationship_limit_returns_512_edges_and_partial_coverage 0 bool do 5 pid uint body uint result uint label uint discard uint 10
+  set pid call t_project 0
+  set body call str 1 utf8 "fluxr 1\npub scan 0 int do 1 x int 4098\n"
+  set body call cat 2 call cat 2 body call repeated_text 2 4097 call str 1 utf8 "set x call h 0\n" call str 1 utf8 "ret x\n"
+  set discard call t_write 2 call str 1 utf8 "calls.fluxr" body
+  set discard call t_write 2 call str 1 utf8 "target.fluxr" call str 1 utf8 "fluxr 1\npub h 0 int ret 1\n"
+  set result call catalog_layers 2 pid call catalog_snapshot 1 pid
+  set discard call t_equal 2 call integer 1 call size 1 call key 2 result call str 1 utf8 "edges" call integer 1 512
+  set discard call t_equal 2 call key 2 result call str 1 utf8 "partial" call decode 1 call str 1 utf8 "true"
+  set label call key 2 result call str 1 utf8 "coverage_label"
+  ret and call contains 2 label call str 1 utf8 "source files examined" and call contains 2 label call str 1 utf8 "4,096" call contains 2 label call str 1 utf8 "first 512"
+
+fn has_catalog_edge 3 edges uint src uint target uint bool ret not call same 2 call nth 2 call query 2 call str 1 @text r#"SELECT 1 FROM json_each(?1) WHERE value->>'$.source'=?2 AND value->>'$.target'=?3 LIMIT 1"# @build append 1 3 call arr 0 edges src target 0 0u
+
+pub test_source_relationships_follow_retained_module_paths 0 bool do 6 pid uint snapshot uint edges uint entry uint launch uint discard uint 18
+  set pid call t_project 0
+  set discard host test_mkdir uint 1 uint call str 1 utf8 "src"
+  set discard host test_mkdir uint 1 uint call str 1 utf8 "cli"
+  set discard call t_write 2 call str 1 utf8 "Cargo.toml" call str 1 utf8 "[package]\nname=\"example\"\nversion=\"0.1.0\"\n[lib]\npath=\"src/entry.rs\"\n[[bin]]\nname=\"example-bin\"\npath=\"cli/launch.rs\"\n"
+  set entry call str 1 utf8 "src/entry.rs"
+  set launch call str 1 utf8 "cli/launch.rs"
+  set discard call t_write 2 entry call str 1 utf8 "#[path = \"actual.rs\"] mod child;\nmod ordinary;\n"
+  set discard call t_write 2 launch call str 1 utf8 "mod helper;"
+  set discard call t_write 2 call str 1 utf8 "src/actual.rs" call str 1 utf8 ""
+  set discard call t_write 2 call str 1 utf8 "src/child.rs" call str 1 utf8 ""
+  set discard call t_write 2 call str 1 utf8 "src/ordinary.rs" call str 1 utf8 ""
+  set discard call t_write 2 call str 1 utf8 "cli/helper.rs" call str 1 utf8 ""
+  set snapshot call catalog_snapshot 1 pid
+  set discard host test_remove uint 1 uint call str 1 utf8 "Cargo.toml"
+  set discard call t_write 2 entry call str 1 utf8 "// edited after capture"
+  set edges call key 2 call catalog_layers 2 pid snapshot call str 1 utf8 "edges"
+  set discard call require 2 and call has_catalog_edge 3 edges entry call str 1 utf8 "src/actual.rs" not call has_catalog_edge 3 edges entry call str 1 utf8 "src/child.rs" call str 1 utf8 "Module path override was lost"
+  ret and call has_catalog_edge 3 edges entry call str 1 utf8 "src/ordinary.rs" call has_catalog_edge 3 edges launch call str 1 utf8 "cli/helper.rs"
+
+pub test_explicit_unicode_selection_keeps_the_chosen_dictionary 0 bool do 9 pid uint other uint saved uint matches uint marker uint msg uint job uint result uint discard uint 18
+  set pid call t_project 0
+  set discard host test_mkdir uint 1 uint call str 1 utf8 "other"
+  set other call key 2 call t_invoke 2 call str 1 utf8 "open_project" call put 3 call obj 0 call str 1 utf8 "root" call pathjoin 2 host test_root uint 0 call str 1 utf8 "other" call str 1 utf8 "id"
+  set saved call decode 1 call str 1 @text r#"{"op":"save","name":"Café","kind":"knowledge","definition":"A local definition."}"#
+  set discard call catalog_api 3 pid call str 1 utf8 "dictionary" saved
+  set discard call catalog_api 3 other call str 1 utf8 "dictionary" saved
+  set discard call catalog_api 3 pid call str 1 utf8 "dictionary" call shape 2 call str 1 @text r#"{"op":"link","dictionary":"$0"}"# call append 2 call arr 0 other
+  set matches call catalog_api 3 pid call str 1 utf8 "suggest_terms" call decode 1 call str 1 @text r#"{"prefix":"Caf"}"#
+  set discard call require 2 eq call size 1 matches 2 call str 1 utf8 "Expected a choice of two dictionaries"
+  set saved call key 2 call nth 2 call query 2 call str 1 @text r#"SELECT value AS "item:json" FROM json_each(?1) WHERE value->>'$.dictionary_id'=?2"# @build append 1 2 call arr 0 matches other 0 call str 1 utf8 "item"
+  set marker call shape 2 call str 1 @text r#"{"start":5,"end":10,"ref":"$0"}"# call append 2 call arr 0 saved
+  set msg call shape 2 call str 1 @text r#"{"project":"$0","key":"selection","text":"🍵 Café!","attachments":[]}"# call append 2 call arr 0 pid
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 msg call str 1 utf8 "markers" @build append 1 2 call arr 0 marker marker 0u call str 1 utf8 "Overlapping markers must fail"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 msg call str 1 utf8 "markers" call append 2 call arr 0 call put 3 marker call str 1 utf8 "start" call integer 1 1 0u call str 1 utf8 "A marker inside a UTF-8 scalar must fail"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 msg call str 1 utf8 "markers" call append 2 call arr 0 marker
+  set job call key 2 call t_next 0 call str 1 utf8 "job"
+  set result call nth 2 call query 2 call str 1 @text r#"SELECT group_concat(part.value->>'$.text','') body, sum((part.value->>'$.term.dictionary_id')=?2 AND (part.value->>'$.term.revision')=1) chosen FROM jobs j,json_each(j.seal,'$.selection.parts') part WHERE j.id=?1"# @build append 1 2 call arr 0 job other 0
+  ret and call same 2 call key 2 result call str 1 utf8 "body" call str 1 utf8 "🍵 Café!" eq call number 1 call key 2 result call str 1 utf8 "chosen" 1

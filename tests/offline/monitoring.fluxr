@@ -1,0 +1,27 @@
+fluxr 1
+
+fn open_sample_monitor 1 pid uint uint ret call key 2 call t_tool 3 pid call str 1 utf8 "monitor.start" call decode 1 call str 1 @text r#"{"due":0,"period":3600,"action":{"tool":"project.info","arguments":{}}}"# call str 1 utf8 "id"
+fn sample_receipt 2 state uint sample uint uint ret call t_invoke 2 call str 1 utf8 "scheduled_done" call shape 2 call str 1 @text r#"{"state":"$0","result":{"sample":"$1"}}"# @build append 1 2 call arr 0 state sample
+fn sample_status 2 pid uint idval uint uint ret call t_tool 3 pid call str 1 utf8 "monitor.status" call put 3 call obj 0 call str 1 utf8 "id" idval
+
+pub test_late_monitor_result_preserves_the_newer_observation 0 bool do 6 pid uint idval uint older uint newer uint discard uint status uint 9
+  set pid call t_project 0
+  set idval call open_sample_monitor 1 pid
+  set older call key 2 call t_invoke 2 call str 1 utf8 "poll" 0u call str 1 utf8 "state"
+  set discard call query 2 call str 1 @text r#"INSERT INTO occurrences(schedule,revision,instant,state) VALUES(?,1,1,'reserved')"# call append 2 call arr 0 idval
+  set newer call put 3 older call str 1 utf8 "instant" call integer 1 1
+  set discard call sample_receipt 2 newer call str 1 utf8 "newer"
+  set discard call sample_receipt 2 older call str 1 utf8 "older"
+  set status call sample_status 2 pid idval
+  ret call same 2 call key 2 call key 2 status call str 1 utf8 "latest" call str 1 utf8 "sample" call str 1 utf8 "newer"
+
+pub test_monitor_can_stop_after_its_scheduled_read 0 bool do 6 pid uint idval uint observation uint result uint discard uint status uint 9
+  set pid call t_project 0
+  set idval call open_sample_monitor 1 pid
+  set observation call t_invoke 2 call str 1 utf8 "poll" 0u
+  set result call t_invoke 2 call str 1 utf8 "scheduled_read" call key 2 observation call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "scheduled_done" call shape 2 call str 1 @text r#"{"state":"$0","result":"$1"}"# @build append 1 2 call arr 0 call key 2 observation call str 1 utf8 "state" result
+  set status call sample_status 2 pid idval
+  set discard call t_equal 2 call key 2 call key 2 status call str 1 utf8 "latest" call str 1 utf8 "tool" call str 1 utf8 "project.info"
+  set discard call t_tool 3 pid call str 1 utf8 "monitor.stop" call shape 2 call str 1 @text r#"{"id":"$0","revision":1}"# call append 2 call arr 0 idval
+  ret call same 2 call key 2 call sample_status 2 pid idval call str 1 utf8 "state" call str 1 utf8 "cancelled"

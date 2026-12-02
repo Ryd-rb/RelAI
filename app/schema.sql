@@ -240,3 +240,21 @@ CREATE VIEW IF NOT EXISTS ontology_current AS
  FROM dictionary_links l JOIN dictionaries d ON d.id=l.dictionary AND d.archived=0
  JOIN entries e ON e.dictionary=d.id
  WHERE l.enabled=1 AND e.revision=(SELECT max(x.revision) FROM entries x WHERE x.id=e.id);
+
+CREATE VIEW IF NOT EXISTS knowledge_nodes AS
+ SELECT n.project,n.id,n.kind,n.label,coalesce(r.body,n.body) AS body,n.path,n.digest,
+        n.start,n.end,n.origin,n.request,n.source_job,coalesce(r.revision,1) AS revision,
+        coalesce(r.trust,n.base_trust) AS trust,coalesce(r.human_reviews,0) AS human_reviews,
+        coalesce(r.human_amended,0) AS human_amended,r.actor,
+        coalesce(r.current_verified,0) AS current_human_verified,r.evidence
+ FROM ontology_current n LEFT JOIN ontology_revisions r ON r.project=n.project AND r.node=n.id
+ AND r.revision=(SELECT max(v.revision) FROM ontology_revisions v WHERE v.project=n.project AND v.node=n.id);
+
+CREATE VIEW IF NOT EXISTS knowledge_documents AS
+ SELECT n.*,json_object('id',id,'kind',kind,'label',label,'body',body,'path',path,'digest',digest,
+  'start',start,'end',end,'origin',origin,'request',request,'source_job',source_job,'revision',revision,
+  'trust',trust,'human_reviews',human_reviews,'human_amended',json(iif(human_amended,'true','false')),
+  'actor',actor,'current_human_verified',json(iif(current_human_verified,'true','false')),'evidence',evidence) AS document
+ FROM knowledge_nodes n;
+CREATE VIEW IF NOT EXISTS knowledge_stop_words(word) AS VALUES
+ ('the'),('and'),('for'),('that'),('this'),('with'),('from'),('into'),('you'),('our'),('can'),('are'),('was'),('all'),('has'),('have'),('when'),('what'),('which'),('then'),('also'),('will'),('not'),('one'),('your'),('use'),('next'),('true'),('false'),('type'),('result'),('actions'),('summary'),('message'),('null'),('wait_for');

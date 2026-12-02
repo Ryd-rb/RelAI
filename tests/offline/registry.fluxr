@@ -1,0 +1,95 @@
+fluxr 1
+
+pub test_source_admission_rejects_invalid_0 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"bad\",\"source\":\"echo hello\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_source_admission_rejects_invalid_1 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"bad\",\"source\":\"fluxr 1\\nnative-use std::fs\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_source_admission_rejects_invalid_2 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"bad\",\"source\":\"fluxr 1\\npub run 1 x int int ret host steal int 0\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_source_admission_rejects_invalid_3 0  bool do 2 p uint discard uint 3
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"bad\",\"source\":\"fluxr 1\\npub run 1 x uint uint ret x\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_independent_counterexample_keeps_constant_inactive 0  bool do 6 p uint discard uint draft uint version uint author uint qualified uint 14
+  set p call t_project 0
+  set draft call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret 2\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 draft call str 1 utf8 "status" call str 1 utf8 "draft"
+  set version call key 2 draft call str 1 utf8 "version"
+  set author call t_invoke 2 call str 1 utf8 "tool_test" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\",\"case\":{\"arguments\":[{\"i64\":1}],\"inputs\":[],\"expected\":{\"i64\":2}}}" @build append 1 1 call arr 0 version call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "passed" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "provisional" call decode 1 call str 1 utf8 "true"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"arguments\":[{\"i64\":1}]}" @build append 1 1 call arr 0 version call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set qualified call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 version call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 qualified call str 1 utf8 "active" call decode 1 call str 1 utf8 "false"
+  set discard call require 2 eq call size 1 call key 2 qualified call str 1 utf8 "checks" 6 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM tool_tests" call integer 1 7
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM tool_defaults" call integer 1 0
+  ret true
+
+pub test_vm_failure_preserves_next_valid_invocation 0  bool do 4 p uint discard uint draft uint qualified uint 7
+  set p call t_project 0
+  set draft call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"loop\",\"source\":\"fluxr 1\\npub run 1 x int int do 0 2 while true 0 ret x\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p
+  set qualified call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 call key 2 draft call str 1 utf8 "version" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 qualified call str 1 utf8 "active" call decode 1 call str 1 utf8 "false"
+  set discard call require 2 not call same 2 call key 2 call nth 2 call key 2 qualified call str 1 utf8 "checks" 0 call str 1 utf8 "error" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_tool 3 p call str 1 utf8 "data.summarize" call decode 1 call str 1 utf8 "{\"values\":[2,-1,8]}" call str 1 utf8 "sum" call integer 1 9
+  ret true
+
+pub test_exact_versions_defaults_promotion_retirement_and_revocation 0  bool do 5 p uint discard uint first uint second uint receipt uint 22
+  set p call t_project 0
+  set first call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set receipt call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call decode 1 call str 1 utf8 "{\"tool\":\"increment\",\"arguments\":[{\"i64\":14}]}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "value" call decode 1 call str 1 utf8 "{\"i64\":15}"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "version" first
+  set discard call t_equal 2 call key 2 call key 2 receipt call str 1 utf8 "execution" call str 1 utf8 "route" call str 1 utf8 "portable"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "provisional" call decode 1 call str 1 utf8 "false"
+  set second call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add 1 x\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call require 2 not call same 2 first second call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 second call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call decode 1 call str 1 utf8 "{\"tool\":\"increment\",\"arguments\":[{\"i64\":3}]}" call str 1 utf8 "project" p call str 1 utf8 "version" first
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"expected\":null}" @build append 1 1 call arr 0 second call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_invoke 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"expected\":\"$1\"}" @build append 1 2 call arr 0 second first call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call decode 1 call str 1 utf8 "{\"tool\":\"increment\",\"arguments\":[{\"i64\":3}]}" call str 1 utf8 "project" p call str 1 utf8 "version" second
+  set discard call t_invoke 2 call str 1 utf8 "tool_retire" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 second call str 1 utf8 "project" p
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"arguments\":[{\"i64\":3}]}" @build append 1 1 call arr 0 second call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"arguments\":[{\"i64\":3}]}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p call str 1 utf8 "value" call decode 1 call str 1 utf8 "{\"i64\":4}"
+  set discard call t_invoke 2 call str 1 utf8 "tool_revoke" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_retire" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"arguments\":[{\"i64\":3}]}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_promoting_tool_binding_preserves_human_wording 0  bool do 11 p uint discard uint first uint nextval uint lookup uint termval uint idval uint human uint earlier uint newer uint sumval uint 23
+  set p call t_project 0
+  set first call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"tick\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p
+  set lookup call t_invoke 2 call str 1 utf8 "suggest_terms" call put 3 call decode 1 call str 1 utf8 "{\"prefix\":\"tick\"}" call str 1 utf8 "project" p
+  set termval call nth 2 lookup 0
+  set idval call key 2 termval call str 1 utf8 "id"
+  set human call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"save\",\"name\":\"tick\",\"kind\":\"tool\",\"id\":\"$0\",\"revision\":1,\"definition\":\"One more than the input.\"}" @build append 1 1 call arr 0 idval call str 1 utf8 "project" p
+  set nextval call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"tick\",\"source\":\"fluxr 1\\npub run 1 x int int ret add 1 x\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 nextval call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"tick\",\"version\":\"$0\",\"expected\":\"$1\"}" @build append 1 2 call arr 0 nextval first call str 1 utf8 "project" p
+  set earlier call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 human call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 earlier call str 1 utf8 "entry" call str 1 utf8 "tool_version" first
+  set newer call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":{\"id\":\"$0\",\"dictionary_id\":\"$1\",\"revision\":3}}" @build append 1 2 call arr 0 idval p call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 newer call str 1 utf8 "entry" call str 1 utf8 "tool_version" nextval
+  set discard call t_equal 2 call key 2 call key 2 newer call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "One more than the input."
+  set sumval call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"tick\",\"source\":\"fluxr 1\\npub run 1 xs list int int do 1 total int 3 set total 0 while not empty xs 2 bump total last xs pop xs ret total\",\"export\":\"run\",\"capability\":\"integer.sum\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 sumval call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"tick\",\"version\":\"$0\",\"expected\":\"$1\"}" @build append 1 2 call arr 0 sumval nextval call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "tick" call decode 1 call str 1 utf8 "[{\"i64\":7}]" call decode 1 call str 1 utf8 "{\"i64\":8}"
+  set discard call t_invoke 2 call str 1 utf8 "tool_retire" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 nextval call str 1 utf8 "project" p
+  set newer call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":{\"id\":\"$0\",\"dictionary_id\":\"$1\",\"revision\":4}}" @build append 1 2 call arr 0 idval p call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 newer call str 1 utf8 "entry" call str 1 utf8 "tool_version" 0u
+  ret true

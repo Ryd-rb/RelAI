@@ -1,0 +1,70 @@
+fluxr 1
+
+fn typed_failure 5 pid uint url uint credential uint expected uint retry int uint do 6 idval uint grant uint receipt uint discard uint args uint again uint 9
+  set args call obj 0
+  if eq credential 0u 1
+    set idval call key 2 call api_call 2 call str 1 utf8 "connector" call shape 2 call str 1 @text r#"{"op":"register","project":"$0","definition":{"name":"one-shot","url":"$1","method":"POST","schema":{"type":"object","properties":{},"additionalProperties":false}}}"# @build append 1 2 call arr 0 pid url call str 1 utf8 "id"
+  1
+    set idval call connector_register 5 pid url call str 1 utf8 "POST" args credential
+  set grant call connector_grant 3 pid idval args
+  set receipt call connector_call 6 pid call str 1 utf8 "connector.call" idval args grant 200
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" expected
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "invocation" grant
+  set discard call require 2 and call same 2 call key 2 receipt call str 1 utf8 "artifact" 0u not call contains 2 call encode 1 receipt call str 1 utf8 "private response" call str 1 utf8 "Unexpected private response body"
+  set again call connector_call 6 pid call str 1 utf8 "connector.call" idval args grant retry
+  ret again
+
+pub test_connector_failures_distinguish_not_sent_from_uncertain 0 bool do 7 url uint pid uint rid uint receipt uint discard uint records uint args uint 12
+  set url host test_endpoint uint 1 uint call decode 1 call str 1 @text r#"{"/denied":{"status":404,"body":"private response"}}"#
+  set url call cat 2 url call str 1 utf8 "/denied"
+  set discard host test_daemon uint 0
+  set pid call api_project 1 host test_root uint 0
+  set rid call connector_register 5 pid url call str 1 utf8 "GET" call obj 0 0u
+  set receipt call connector_call 6 pid call str 1 utf8 "web.fetch" rid call obj 0 0u 200
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "http_error"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "status" call integer 1 404
+  set receipt call typed_failure 5 pid url call str 1 utf8 "RELAI_CONNECTOR_OFFLINE_FIXTURE_TOKEN" call str 1 utf8 "not_sent" 200
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "not_sent"
+  set discard call typed_failure 5 pid url 0u call str 1 utf8 "uncertain" 400
+  ret eq call size 1 host test_requests uint 0 2
+
+fn fixture_model_answer 1 body uint uint ret call shape 2 call str 1 @text r#"{"status":200,"body":{"choices":[{"finish_reason":"stop","message":{"content":"$0"}}]}}"# call append 2 call arr 0 call encode 1 body
+
+fn await_final 2 rid uint pid uint uint do 4 row uint countval int i int discard uint 3
+  set i 0
+  while lt i 80 4
+    set row call nth 2 call query 2 call str 1 @text r#"SELECT count(*) n FROM finals WHERE request=? AND released=1"# call append 2 call arr 0 rid 0
+    if eq call number 1 call key 2 row call str 1 utf8 "n" 1 1
+      ret row
+    0
+    set discard host test_wait uint 1 uint call integer 1 100
+    next i
+  ret call require 2 false call encode 1 call query 2 call str 1 @text r#"SELECT role,kind,state,reason FROM jobs WHERE request=? ORDER BY rowid"# call append 2 call arr 0 rid
+
+fn repeated_chat_write 2 status int outcome uint bool do 13 url uint pid uint idval uint model uint writeval uint frame uint finalval uint routes uint rid uint receipt uint discard uint prompt uint replies uint 22
+  set url host test_endpoint uint 1 uint call obj 0
+  set discard host test_daemon uint 1 uint call decode 1 call str 1 @text r#"{"destination":"qwen","path":"/model"}"#
+  set pid call api_project 1 host test_root uint 0
+  set model call shape 2 call str 1 @text r#"{"project":"$0","role":"discriminator","provider":"qwen","model":"fixture","effort":"low"}"# call append 2 call arr 0 pid
+  set discard call api_call 2 call str 1 utf8 "save_model" model
+  set discard call api_call 2 call str 1 utf8 "save_model" call put 3 model call str 1 utf8 "role" call str 1 utf8 "workflow_improver"
+  set idval call connector_register 5 pid call cat 2 url call str 1 utf8 "/write" call str 1 utf8 "POST" call decode 1 call str 1 @text r#"{"amount":{"type":"integer"}}"# 0u
+  set writeval call shape 2 call str 1 @text r#"{"connector":"$0","arguments":{"amount":1}}"# call append 2 call arr 0 idval
+  set writeval call shape 2 call str 1 @text r#"{"type":"RUN_TOOL","summary":"Send the requested amount.","tool":"connector.write","arguments_json":"$0"}"# call append 2 call arr 0 call encode 1 writeval
+  set frame call shape 2 call str 1 @text r#"{"version":1,"next":"wait_for","actions":["$0"]}"# call append 2 call arr 0 writeval
+  set prompt call str 1 utf8 "Send this amount."
+  set model call fixture_model_answer 1 call put 3 frame call str 1 utf8 "dispositions" call decode 1 call str 1 @text r#"[{"start":0,"end":17,"attachment":null,"disposition":"Send the amount."}]"#
+  set finalval call fixture_model_answer 1 call decode 1 call str 1 @text r#"{"version":1,"next":"complete_when","actions":[{"type":"RESULT","summary":"Sent the amount.","result_kind":"final","findings":"Write acknowledged.","evidence":[],"outcome":null}]}"#
+  set routes call shape 2 call str 1 @text r#"{"/write":{"status":"$0","body":"fixture response"},"/model":["$1","$2","$3","$4"]}"# @build append 1 5 call arr 0 call integer 1 status model call fixture_model_answer 1 frame finalval call fixture_model_answer 1 call decode 1 call str 1 @text r#"{"version":1,"next":"complete_when","actions":[{"type":"RESULT","summary":"Checked.","result_kind":"report","findings":"No change.","evidence":[],"outcome":"no_change"}]}"#
+  set discard host test_endpoint_routes uint 1 uint routes
+  set rid call key 2 call api_call 2 call str 1 utf8 "submit" call shape 2 call str 1 @text r#"{"project":"$0","key":"write-once","text":"$1"}"# @build append 1 2 call arr 0 pid prompt call str 1 utf8 "request"
+  set discard call await_final 2 rid pid
+  set receipt call nth 2 call query 2 call str 1 @text r#"SELECT count(*) n,min(e.state) state FROM chat_connector_writes w JOIN network_effects e ON e.id=w.invocation WHERE w.request=?"# call append 2 call arr 0 rid 0
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" outcome
+  set replies call nth 2 call query 2 call str 1 @text r#"SELECT count(*) n, min(length(value->>'$.idempotency')) token, min(value->>'$.body') body FROM json_each(?) WHERE value->>'$.path'='/write'"# call append 2 call arr 0 call encode 1 host test_requests uint 0 0
+  set discard call require 2 and eq call number 1 call key 2 replies call str 1 utf8 "n" 1 lt 31 call number 1 call key 2 replies call str 1 utf8 "token" call str 1 utf8 "Expected one idempotent outgoing write"
+  ret and eq call number 1 call key 2 receipt call str 1 utf8 "n" 1 call same 2 call key 2 replies call str 1 utf8 "body" call str 1 @text r#"{"amount":1}"#
+
+pub test_duplicate_chat_connector_writes_reuse_completed_receipt 0 bool ret call repeated_chat_write 2 200 call str 1 utf8 "completed"
+
+pub test_duplicate_chat_connector_writes_reuse_uncertain_receipt 0 bool ret call repeated_chat_write 2 409 call str 1 utf8 "uncertain"

@@ -1,0 +1,114 @@
+fluxr 1
+
+pub test_specification_code_links_pin_source_revisions 0  bool do 11 p uint discard uint graphval uint codeval uint specval uint verified uint edited uint linkval uint fresh uint latest uint rowsval uint 36
+  set p call t_project 0
+  set discard call t_knowledge_setup 1 p
+  set graphval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"browse\",\"query\":\"quote_price\"}" call str 1 utf8 "project" p
+  set codeval call t_node 2 call key 2 call key 2 graphval call str 1 utf8 "scene" call str 1 utf8 "nodes" call str 1 utf8 "quote_price"
+  set specval call t_node 2 call key 2 call key 2 graphval call str 1 utf8 "scene" call str 1 utf8 "nodes" call str 1 utf8 "Price calculation"
+  set discard call t_equal 2 call key 2 codeval call str 1 utf8 "kind" call str 1 utf8 "code"
+  set discard call t_equal 2 call key 2 specval call str 1 utf8 "kind" call str 1 utf8 "specification"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?1,'$.scene.edges') WHERE value->>'$.from'=?2 AND value->>'$.to'=?3 AND value->>'$.kind'='implements' AND value->>'$.origin'='inferred'" @build append 1 3 call arr 0 graphval call key 2 codeval call str 1 utf8 "id" call key 2 specval call str 1 utf8 "id"
+  set discard call require 2 lt 0 call size 1 rowsval call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call size 1 call key 2 call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"browse\",\"query\":\"hidden_fixture_sentinel\"}" call str 1 utf8 "project" p call str 1 utf8 "choices" 0 call str 1 utf8 "checked test assertion failed"
+  set verified call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"review\",\"node\":\"$0\",\"revision\":1}" @build append 1 1 call arr 0 call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 verified call str 1 utf8 "trust" call integer 1 20
+  set discard call t_equal 2 call key 2 verified call str 1 utf8 "human_reviews" call integer 1 1
+  set discard call require 2 call contains 2 call t_error 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"amend\",\"node\":\"$0\",\"revision\":1,\"body\":\"Stale attempt\"}" @build append 1 1 call arr 0 call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p call str 1 utf8 "revision changed" call str 1 utf8 "checked test assertion failed"
+  set edited call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"amend\",\"node\":\"$0\",\"revision\":\"$1\",\"body\":\"Verified quote_price implementation.\"}" @build append 1 2 call arr 0 call key 2 codeval call str 1 utf8 "id" call key 2 verified call str 1 utf8 "revision" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 edited call str 1 utf8 "trust" call integer 1 35
+  set discard call t_equal 2 call key 2 edited call str 1 utf8 "human_amended" call decode 1 call str 1 utf8 "true"
+  set linkval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"node\":\"$0\",\"revision\":\"$1\",\"target\":\"$2\",\"kind\":\"depends\"}" @build append 1 3 call arr 0 call key 2 codeval call str 1 utf8 "id" call key 2 edited call str 1 utf8 "revision" call key 2 specval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set graphval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"browse\",\"selected\":\"$0\",\"query\":\"unmatched text\"}" @build append 1 1 call arr 0 call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 graphval call str 1 utf8 "selected" call str 1 utf8 "id" call key 2 codeval call str 1 utf8 "id"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?1,'$.incident') WHERE value->>'$.to'=?2 AND value->>'$.kind'='depends' AND value->>'$.origin'='human'" @build append 1 2 call arr 0 graphval call key 2 specval call str 1 utf8 "id"
+  set discard call require 2 lt 0 call size 1 rowsval call str 1 utf8 "checked test assertion failed"
+  set discard call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"unlink\",\"node\":\"$0\",\"revision\":\"$1\",\"target\":\"$2\",\"kind\":\"implements\"}" @build append 1 3 call arr 0 call key 2 codeval call str 1 utf8 "id" call key 2 linkval call str 1 utf8 "revision" call key 2 specval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set graphval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"browse\",\"selected\":\"$0\",\"query\":\"quote_price\"}" @build append 1 1 call arr 0 call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?,'$.incident') WHERE value->>'$.kind'='implements'" @build append 1 1 call arr 0 graphval
+  set discard call require 2 eq call size 1 rowsval 0 call str 1 utf8 "checked test assertion failed"
+  set discard call t_write 2 call str 1 utf8 "pricing.rs" call str 1 utf8 "pub fn quote_price(amount: i64) -> i64 { amount + 2 }\n"
+  set discard call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"refresh\"}" call str 1 utf8 "project" p
+  set fresh call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"browse\",\"selected\":\"$0\",\"query\":\"quote_price\"}" @build append 1 1 call arr 0 call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 fresh call str 1 utf8 "selected" 0u
+  set latest call t_node 2 call key 2 call key 2 fresh call str 1 utf8 "scene" call str 1 utf8 "nodes" call str 1 utf8 "quote_price"
+  set discard call require 2 not call same 2 call key 2 latest call str 1 utf8 "id" call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "checked test assertion failed"
+  set latest call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"browse\",\"selected\":\"$0\"}" @build append 1 1 call arr 0 call key 2 latest call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 latest call str 1 utf8 "selected" call str 1 utf8 "trust" call integer 1 10
+  set discard call t_equal 2 call key 2 call key 2 latest call str 1 utf8 "selected" call str 1 utf8 "current_human_verified" call decode 1 call str 1 utf8 "false"
+  ret true
+
+pub test_agent_amendment_is_scoped_idempotent_and_recalled 0  bool do 12 p uint discard uint first uint inputval uint codeval uint localval uint amendment uint continuation uint contextval uint rowsval uint checkpoint uint improvement uint 29
+  set p call t_project 0
+  set discard call t_knowledge_setup 1 p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"verify\",\"text\":\"Verify quote_price settlement\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set inputval call t_turn 1 first
+  set codeval call t_node 2 call key 2 call key 2 inputval call str 1 utf8 "knowledge_context" call str 1 utf8 "nodes" call str 1 utf8 "quote_price"
+  set discard call t_equal 2 call key 2 codeval call str 1 utf8 "path" call str 1 utf8 "pricing.rs"
+  set discard call t_respond 3 first @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Correct pricing evidence.\",\"tool\":\"knowledge.amend\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 call shape 2 call str 1 utf8 "{\"node\":\"$0\",\"revision\":\"$1\",\"body\":\"quote_price adds one unit to the submitted amount.\",\"evidence\":\"pricing.rs at the sealed digest\"}" @build append 1 2 call arr 0 call key 2 codeval call str 1 utf8 "id" call key 2 codeval call str 1 utf8 "revision" call str 1 utf8 "wait_for"
+  set checkpoint call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT nodes FROM ontology_checkpoints WHERE job=?" @build append 1 1 call arr 0 call key 2 first call str 1 utf8 "job" 0 call str 1 utf8 "nodes"
+  set discard call require 2 call contains 2 checkpoint call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "checked test assertion failed"
+  set localval call t_next 0
+  set discard call t_equal 2 call key 2 localval call str 1 utf8 "local" call str 1 utf8 "chat_knowledge_amend"
+  set amendment call t_invoke 2 call str 1 utf8 "chat_knowledge_amend" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_equal 2 call key 2 amendment call str 1 utf8 "trust" call integer 1 12
+  set discard call t_equal 2 call key 2 amendment call str 1 utf8 "human_amended" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "chat_knowledge_amend" call key 2 localval call str 1 utf8 "arguments" amendment
+  set discard call t_done 2 localval amendment
+  set continuation call t_next 0
+  set contextval call key 2 call t_turn 1 continuation call str 1 utf8 "knowledge_context"
+  set discard call t_equal 2 call key 2 contextval call str 1 utf8 "checkpoint" call str 1 utf8 "message"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?1,'$.nodes') WHERE value->>'$.id'=?2 AND value->>'$.trust'=12 AND value->>'$.actor'='agent' AND value->>'$.evidence'='pricing.rs at the sealed digest'" @build append 1 2 call arr 0 contextval call key 2 codeval call str 1 utf8 "id"
+  set discard call require 2 lt 0 call size 1 rowsval call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 continuation call decode 1 call str 1 utf8 "[{\"type\":\"RESULT\",\"summary\":\"Verified pricing finding.\",\"result_kind\":\"final\",\"findings\":\"quote_price completes the settlement check.\",\"evidence\":[],\"outcome\":null}]" call str 1 utf8 "complete_when"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM ontology_checkpoints" call integer 1 0
+  set improvement call t_next 0
+  set contextval call key 2 call t_turn 1 improvement call str 1 utf8 "knowledge_context"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?,'$.nodes') WHERE value->>'$.kind'='observation'" @build append 1 1 call arr 0 contextval
+  set discard call require 2 lt 0 call size 1 rowsval call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_worker_receives_knowledge_in_sealed_assignment 0  bool do 6 p uint discard uint first uint worker uint inputval uint nodeval uint 11
+  set p call t_project 0
+  set discard call t_knowledge_setup 1 p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"inspect\",\"text\":\"Investigate the settlement code\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"TASK\",\"summary\":\"Inspect quote_price.\",\"role\":\"investigator\",\"assignment\":\"Find quote_price and confirm it follows the specification.\",\"deliverable\":\"Pricing report\",\"criterion\":\"Cite quote_price\",\"constraints\":[],\"targets\":[],\"attachments\":[],\"prerequisites\":[],\"sources\":[],\"skills\":[]}]" call str 1 utf8 "wait_for"
+  set worker call t_next 0
+  set inputval call t_turn 1 worker
+  set discard call t_equal 2 call key 2 inputval call str 1 utf8 "role" call str 1 utf8 "investigator"
+  set nodeval call t_node 2 call key 2 call key 2 inputval call str 1 utf8 "knowledge_context" call str 1 utf8 "nodes" call str 1 utf8 "quote_price"
+  set discard call require 2 not call same 2 call key 2 nodeval call str 1 utf8 "id" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_cross_request_observation_needs_current_human_review 0  bool do 14 p uint discard uint first uint graphval uint observation uint codeval uint linked uint second uint verified uint third uint localval uint receipt uint continuation uint itemval uint 29
+  set p call t_project 0
+  set discard call t_knowledge_setup 1 p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Document observatory_marker\"}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"RESULT\",\"summary\":\"Observatory finding.\",\"result_kind\":\"final\",\"findings\":\"observatory_marker is visible.\",\"evidence\":[],\"outcome\":null}]" call str 1 utf8 "complete_when"
+  set graphval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"browse\",\"query\":\"observatory_marker\"}" call str 1 utf8 "project" p
+  set observation call t_node 2 call key 2 call key 2 graphval call str 1 utf8 "scene" call str 1 utf8 "nodes" call str 1 utf8 "Observatory finding."
+  set graphval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"browse\",\"query\":\"quote_price\"}" call str 1 utf8 "project" p
+  set codeval call t_node 2 call key 2 call key 2 graphval call str 1 utf8 "scene" call str 1 utf8 "nodes" call str 1 utf8 "quote_price"
+  set linked call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"node\":\"$0\",\"revision\":1,\"target\":\"$1\",\"kind\":\"relates\"}" @build append 1 2 call arr 0 call key 2 observation call str 1 utf8 "id" call key 2 codeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 linked call str 1 utf8 "human_amended" call decode 1 call str 1 utf8 "false"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"second\",\"text\":\"Document observatory_marker\"}" call str 1 utf8 "project" p
+  set second call t_next 0
+  set discard call require 2 not call t_recalled 2 second call key 2 observation call str 1 utf8 "id" call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 second call decode 1 call str 1 utf8 "[{\"type\":\"RESULT\",\"summary\":\"Follow-up.\",\"result_kind\":\"final\",\"findings\":\"No additional evidence.\",\"evidence\":[],\"outcome\":null}]" call str 1 utf8 "complete_when"
+  set verified call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"review\",\"node\":\"$0\",\"revision\":\"$1\"}" @build append 1 2 call arr 0 call key 2 observation call str 1 utf8 "id" call key 2 linked call str 1 utf8 "revision" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"third\",\"text\":\"Document observatory_marker\"}" call str 1 utf8 "project" p
+  set third call t_next 0
+  set discard call require 2 call t_recalled 2 third call key 2 observation call str 1 utf8 "id" call str 1 utf8 "checked test assertion failed"
+  set discard call t_respond 3 third @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Correct the finding.\",\"tool\":\"knowledge.amend\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 call shape 2 call str 1 utf8 "{\"node\":\"$0\",\"revision\":\"$1\",\"body\":\"observatory_marker requires a fresh measurement.\",\"evidence\":\"Current project inspection.\"}" @build append 1 2 call arr 0 call key 2 observation call str 1 utf8 "id" call key 2 verified call str 1 utf8 "revision" call str 1 utf8 "wait_for"
+  set localval call t_next 0
+  set receipt call t_invoke 2 call str 1 utf8 "chat_knowledge_amend" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_done 2 localval receipt
+  set continuation call t_next 0
+  set discard call require 2 not call t_recalled 2 continuation call key 2 observation call str 1 utf8 "id" call str 1 utf8 "checked test assertion failed"
+  set itemval call t_invoke 2 call str 1 utf8 "knowledge_graph" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"browse\",\"selected\":\"$0\"}" @build append 1 1 call arr 0 call key 2 observation call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 itemval call str 1 utf8 "selected" call str 1 utf8 "human_reviews" call integer 1 1
+  set discard call t_equal 2 call key 2 call key 2 itemval call str 1 utf8 "selected" call str 1 utf8 "current_human_verified" call decode 1 call str 1 utf8 "false"
+  ret true

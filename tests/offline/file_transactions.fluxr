@@ -1,0 +1,74 @@
+fluxr 1
+
+fn file_api 3 pid uint op uint args uint uint ret call t_invoke 2 op call put 3 args call str 1 utf8 "project" pid
+
+fn apply_file_grant 2 pid uint proposal uint uint do 3 grant uint args uint eid uint 5
+  set eid call key 2 proposal call str 1 utf8 "effect"
+  set args call shape 2 call str 1 @text r#"{"effect":"$0","digest":"$1","destructive":true}"# @build append 1 2 call arr 0 eid call key 2 proposal call str 1 utf8 "digest"
+  set grant call key 2 call file_api 3 pid call str 1 utf8 "effect_authorize" args call str 1 utf8 "grant"
+  set args call shape 2 call str 1 @text r#"{"effect":"$0","grant":"$1"}"# @build append 1 2 call arr 0 eid grant
+  ret call file_api 3 pid call str 1 utf8 "effect_apply" args
+
+fn file_change 3 pid uint op uint args uint uint do 2 proposal uint receipt uint 3
+  set proposal call file_api 3 pid call str 1 utf8 "effect_propose" call put 3 args call str 1 utf8 "operation" op
+  set receipt call apply_file_grant 2 pid proposal
+  ret call require 2 call same 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "completed" call encode 1 receipt
+
+pub test_directory_copy_move_and_removal_preserve_file_contents 0 bool do 8 pid uint dir uint src uint dst uint moved uint discard uint args uint expected uint 21
+  set pid call t_project 0
+  set dir call pathjoin 2 host test_root uint 0 call str 1 utf8 "documents"
+  set src call pathjoin 2 dir call str 1 utf8 "source.txt"
+  set dst call pathjoin 2 dir call str 1 utf8 "copy.txt"
+  set moved call pathjoin 2 dir call str 1 utf8 "moved.txt"
+  set args call shape 2 call str 1 @text r#"{"path":"$0","expected":{"kind":"absent"}}"# call append 2 call arr 0 dir
+  set discard call file_change 3 pid call str 1 utf8 "fs.mkdir" args
+  set discard call t_write 2 call str 1 utf8 "documents/source.txt" call str 1 utf8 "source"
+  set expected call shape 2 call str 1 @text r#"{"kind":"file","digest":"$0"}"# call append 2 call arr 0 call hash 1 call str 1 utf8 "source"
+  set args call shape 2 call str 1 @text r#"{"source":"$0","path":"$1","source_expected":"$2","expected":{"kind":"absent"}}"# @build append 1 3 call arr 0 src dst expected
+  set discard call file_change 3 pid call str 1 utf8 "fs.copy" args
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "documents/copy.txt" call str 1 utf8 "source"
+  set args call put 3 call put 3 args call str 1 utf8 "source" dst call str 1 utf8 "path" moved
+  set discard call file_change 3 pid call str 1 utf8 "fs.move" args
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "documents/moved.txt" call str 1 utf8 "source"
+  set args call shape 2 call str 1 @text r#"{"project":"$0","path":"$1","operation":"fs.remove","expected":{"kind":"directory"}}"# @build append 1 2 call arr 0 pid dir
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "effect_propose" args 0u call str 1 utf8 "Removing a nonempty directory must fail"
+  set discard call file_change 3 pid call str 1 utf8 "fs.remove" call shape 2 call str 1 @text r#"{"path":"$0","expected":"$1"}"# @build append 1 2 call arr 0 moved expected
+  set discard call file_change 3 pid call str 1 utf8 "fs.remove" call shape 2 call str 1 @text r#"{"path":"$0","expected":"$1"}"# @build append 1 2 call arr 0 src expected
+  set discard call file_change 3 pid call str 1 utf8 "fs.remove" args
+  ret not call directory_available 1 dir
+
+fn stage_pair 1 pid uint uint do 6 artifact uint revision uint edit uint files uint staged uint args uint 8
+  set revision call str 1 utf8 "1111111111111111111111111111111111111111"
+  set artifact call key 2 call file_api 3 pid call str 1 utf8 "capture" call decode 1 call str 1 @text r#"{"name":"base.txt","mime":"text/plain","base64":"YmVmb3JlCg=="}"# call str 1 utf8 "id"
+  set edit call shape 2 call str 1 @text r#"{"path":"one.txt","base_artifact":"$0","patch":"--- old\n+++ new\n@@ -1 +1 @@\n-before\n+after\n"}"# call append 2 call arr 0 artifact
+  set files @build append 1 2 call arr 0 edit call put 3 edit call str 1 utf8 "path" call str 1 utf8 "two.txt"
+  set args call shape 2 call str 1 @text r#"{"checkout":"$0","revision":"$1"}"# @build append 1 2 call arr 0 pid revision
+  set staged call file_api 3 pid call str 1 utf8 "patch_stage" call put 3 args call str 1 utf8 "files" files
+  set args call put 3 call put 3 args call str 1 utf8 "stage" call key 2 staged call str 1 utf8 "stage" call str 1 utf8 "digest" call key 2 staged call str 1 utf8 "digest"
+  ret call file_api 3 pid call str 1 utf8 "patch_apply" args
+
+fn checkout_with_pair 0 uint do 2 pid uint discard uint 8
+  set pid call t_project 0
+  set discard host test_mkdir uint 1 uint call str 1 utf8 ".git/refs/heads"
+  set discard call t_write 2 call str 1 utf8 ".git/HEAD" call str 1 utf8 "ref: refs/heads/main\n"
+  set discard call t_write 2 call str 1 utf8 ".git/refs/heads/main" call str 1 utf8 "1111111111111111111111111111111111111111\n"
+  set discard call t_write 2 call str 1 utf8 "one.txt" call str 1 utf8 "before\n"
+  set discard call t_write 2 call str 1 utf8 "two.txt" call str 1 utf8 "before\n"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "one.txt" call str 1 utf8 "before\n"
+  ret pid
+
+pub test_staged_pair_checks_every_file_before_committing 0 bool do 4 pid uint proposal uint receipt uint discard uint 7
+  set pid call checkout_with_pair 0
+  set proposal call stage_pair 1 pid
+  set discard call t_write 2 call str 1 utf8 "two.txt" call str 1 utf8 "external edit"
+  set receipt call apply_file_grant 2 pid proposal
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "conflict"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "one.txt" call str 1 utf8 "before\n"
+  ret call same 2 call t_read 1 call str 1 utf8 "two.txt" call str 1 utf8 "external edit"
+
+pub test_staged_pair_commits_both_expected_files 0 bool do 3 pid uint receipt uint discard uint 5
+  set pid call checkout_with_pair 0
+  set receipt call apply_file_grant 2 pid call stage_pair 1 pid
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "completed"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "one.txt" call str 1 utf8 "after\n"
+  ret call same 2 call t_read 1 call str 1 utf8 "two.txt" call str 1 utf8 "after\n"

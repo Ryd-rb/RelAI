@@ -1,0 +1,66 @@
+fluxr 1
+
+pub test_schedule_required_arguments_0 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "schedule.create" call decode 1 call str 1 utf8 "{\"due\":0,\"period\":0,\"action\":{\"tool\":\"fs.search\",\"arguments\":{\"path\":\"a.txt\"}}}" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "schedule.list" call decode 1 call str 1 utf8 "{}" call decode 1 call str 1 utf8 "[]"
+  ret true
+
+pub test_schedule_required_arguments_1 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "schedule.create" call decode 1 call str 1 utf8 "{\"due\":0,\"period\":0,\"action\":{\"tool\":\"fs.search\",\"arguments\":{\"path\":\"a.txt\",\"query\":22}}}" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "schedule.list" call decode 1 call str 1 utf8 "{}" call decode 1 call str 1 utf8 "[]"
+  ret true
+
+pub test_schedule_required_arguments_2 0  bool do 2 p uint discard uint 4
+  set p call t_project 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "schedule.create" call decode 1 call str 1 utf8 "{\"due\":0,\"period\":0,\"action\":{\"tool\":\"project.info\",\"arguments\":{},\"version\":\"old\"}}" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "schedule.list" call decode 1 call str 1 utf8 "{}" call decode 1 call str 1 utf8 "[]"
+  ret true
+
+pub test_timer_authority_and_zero_model_attempts 0  bool do 5 p uint discard uint scheduleval uint occurrence uint receipt uint 12
+  set p call t_project 0
+  set scheduleval call t_invoke 2 call str 1 utf8 "schedule" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"create\",\"due\":0,\"period\":60,\"action\":{\"tool\":\"project.info\",\"arguments\":{}}}" call str 1 utf8 "project" p
+  set occurrence call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 occurrence call str 1 utf8 "local" call str 1 utf8 "scheduled_read"
+  set receipt call t_invoke 2 call str 1 utf8 "scheduled_read" call key 2 occurrence call str 1 utf8 "arguments"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "tool" call str 1 utf8 "project.info"
+  set discard call t_invoke 2 call str 1 utf8 "scheduled_done" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"result\":\"$1\"}" @build append 1 2 call arr 0 call key 2 occurrence call str 1 utf8 "state" receipt
+  set discard call t_invoke 2 call str 1 utf8 "schedule" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"cancel\",\"id\":\"$0\",\"revision\":1}" @build append 1 1 call arr 0 call key 2 scheduleval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "scheduled_read" call key 2 occurrence call str 1 utf8 "arguments" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "poll" 0u 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM attempts" call integer 1 0
+  ret true
+
+pub test_restart_recovers_same_reserved_occurrence_once 0  bool do 5 p uint discard uint first uint replay uint valueval uint 12
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "schedule" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"create\",\"due\":0,\"period\":0,\"action\":{\"tool\":\"project.info\",\"arguments\":{}}}" call str 1 utf8 "project" p
+  set first call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_restart 0
+  set replay call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 first replay
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "poll" 0u 0u
+  set valueval call t_invoke 2 call str 1 utf8 "scheduled_read" call key 2 replay call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "scheduled_done" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"result\":\"$1\"}" @build append 1 2 call arr 0 call key 2 replay call str 1 utf8 "state" valueval
+  set discard call t_restart 0
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "poll" 0u 0u
+  ret true
+
+pub test_one_shot_cancellation_and_completion_keep_exact_states 0  bool do 7 p uint discard uint cancelled uint reserved uint completed uint valueval uint rowsval uint 17
+  set p call t_project 0
+  set cancelled call t_tool 3 p call str 1 utf8 "schedule.create" call decode 1 call str 1 utf8 "{\"due\":0,\"period\":0,\"action\":{\"tool\":\"project.info\",\"arguments\":{}}}"
+  set reserved call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 call key 2 reserved call str 1 utf8 "state" call str 1 utf8 "id" call key 2 cancelled call str 1 utf8 "id"
+  set discard call t_tool 3 p call str 1 utf8 "schedule.cancel" call shape 2 call str 1 utf8 "{\"id\":\"$0\",\"revision\":1}" @build append 1 1 call arr 0 call key 2 cancelled call str 1 utf8 "id"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "scheduled_read" call key 2 reserved call str 1 utf8 "arguments" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "poll" 0u 0u
+  set completed call t_tool 3 p call str 1 utf8 "schedule.create" call decode 1 call str 1 utf8 "{\"due\":0,\"period\":0,\"action\":{\"tool\":\"project.info\",\"arguments\":{}}}"
+  set reserved call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 call key 2 reserved call str 1 utf8 "state" call str 1 utf8 "id" call key 2 completed call str 1 utf8 "id"
+  set valueval call t_invoke 2 call str 1 utf8 "scheduled_read" call key 2 reserved call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "scheduled_done" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"result\":\"$1\"}" @build append 1 2 call arr 0 call key 2 reserved call str 1 utf8 "state" valueval
+  set rowsval call query 2 call str 1 utf8 "SELECT state FROM schedules WHERE id=?" @build append 1 1 call arr 0 call key 2 cancelled call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 rowsval 0 call str 1 utf8 "state" call str 1 utf8 "cancelled"
+  set rowsval call query 2 call str 1 utf8 "SELECT state FROM schedules WHERE id=?" @build append 1 1 call arr 0 call key 2 completed call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call nth 2 rowsval 0 call str 1 utf8 "state" call str 1 utf8 "completed"
+  ret true

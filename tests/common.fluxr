@@ -1,0 +1,176 @@
+fluxr 1
+
+fn t_invoke 2 name uint inputval uint uint ret host test_invoke uint 2 uint name uint inputval
+
+fn t_error 2 name uint inputval uint uint ret host test_error uint 2 uint name uint inputval
+
+fn t_write 2 path uint content uint uint ret host test_write uint 2 uint path uint content
+
+fn t_restart 0  uint ret host test_restart uint 0
+
+fn t_project 0  uint ret call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 host test_root uint 0 call str 1 utf8 "id"
+
+fn t_equal 2 left uint right uint uint ret call require 2 call same 2 left right call str 1 utf8 "expected exact values to match"
+
+fn t_tool 3 project uint name uint args uint uint ret call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"tool\":\"$1\",\"arguments\":\"$2\"}" @build append 1 3 call arr 0 project name args call str 1 utf8 "value"
+
+fn t_tool_error 3 project uint name uint args uint uint ret call t_error 2 call str 1 utf8 "tool_run" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"tool\":\"$1\",\"arguments\":\"$2\"}" @build append 1 3 call arr 0 project name args
+
+fn t_artifact_json 2 project uint id uint uint ret call decode 1 call key 2 call baseinfo 1 call key 2 call t_tool 3 project call str 1 utf8 "artifact.read" call shape 2 call str 1 utf8 "{\"artifact\":\"$0\"}" @build append 1 1 call arr 0 id call str 1 utf8 "base64" call str 1 utf8 "text"
+
+fn t_count 1 sql uint uint ret call key 2 call nth 2 call query 2 sql call arr 0 0 call str 1 utf8 "n"
+
+fn t_result 2 kind uint findings uint uint ret call shape 2 call str 1 utf8 "{\"type\":\"RESULT\",\"summary\":\"Read the result.\",\"result_kind\":\"$0\",\"findings\":\"$1\",\"evidence\":[],\"outcome\":null}" @build append 1 2 call arr 0 kind findings
+
+fn t_envelope 2 actions uint nextmode uint uint ret call shape 2 call str 1 utf8 "{\"version\":1,\"actions\":\"$0\",\"next\":\"$1\"}" @build append 1 2 call arr 0 actions nextmode
+
+fn t_task 2 name uint prerequisites uint uint ret call shape 2 call str 1 utf8 "{\"type\":\"TASK\",\"summary\":\"$0\",\"role\":\"planner\",\"assignment\":\"$0\",\"deliverable\":\"$0\",\"criterion\":\"$0\",\"constraints\":[],\"skills\":[],\"targets\":[],\"attachments\":[],\"prerequisites\":\"$1\",\"sources\":[]}" @build append 1 2 call arr 0 name prerequisites
+
+fn t_send 2 job uint body uint uint ret call t_invoke 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":{\"message\":{\"params\":{\"item\":{\"text\":\"$2\"}}}}}" @build append 1 3 call arr 0 call key 2 job call str 1 utf8 "job" call key 2 job call str 1 utf8 "attempt" call encode 1 body
+
+fn t_next_named 1 label uint uint do 3 job uint discard uint i int 4
+  set i 0
+  while lt i 40 4
+    next i
+    set job call t_invoke 2 call str 1 utf8 "poll" 0u
+    if call same 2 job 0u 1
+      continue
+    0
+    if call same 2 call key 2 job call str 1 utf8 "local" call str 1 utf8 "seal" 2
+      set discard call t_invoke 2 call str 1 utf8 "seal" job
+      continue
+    1
+      ret job
+  set discard call require 2 false call cat 2 call str 1 utf8 "expected model turn within bounded polling: " label
+  ret 0u
+
+fn t_next 0  uint ret call t_next_named 1 call str 1 utf8 "model"
+
+fn t_respond 3 job uint actions uint nextmode uint uint do 2 body uint row uint 4
+  set body call t_envelope 2 actions nextmode
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT kind,length(CAST(input->>'$.text' AS BLOB)) AS bytes FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 job call str 1 utf8 "job" 0
+  if call same 2 call key 2 row call str 1 utf8 "kind" call str 1 utf8 "intake" 1
+    set body call put 3 body call str 1 utf8 "dispositions" @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"start\":0,\"end\":\"$0\",\"attachment\":null,\"disposition\":\"Use this input.\"}" @build append 1 1 call arr 0 call key 2 row call str 1 utf8 "bytes"
+  0
+  ret call t_send 2 job body
+
+fn t_frame 2 project uint state uint uint do 2 view uint navval uint 4
+  set navval call ui_default 2 call key 2 state call str 1 utf8 "nav" call obj 0
+  if call same 2 call key 2 navval call str 1 utf8 "project" 0u 1
+    set navval call put 3 navval call str 1 utf8 "project" project
+  0
+  set view call t_invoke 2 call str 1 utf8 "dashboard" navval
+  ret call t_invoke 2 call str 1 utf8 "desktop_frame" call shape 2 call str 1 utf8 "{\"view\":\"$0\",\"state\":\"$1\"}" @build append 1 2 call arr 0 view state
+
+fn t_control 3 frame uint label uint kind uint uint do 4 controls uint item uint i int discard uint 5
+  set controls call key 2 frame call str 1 utf8 "controls"
+  set i 0
+  while lt i call size 1 controls 3
+    set item call nth 2 controls i
+    if and call same 2 call key 2 item call str 1 utf8 "label" label call same 2 call key 2 item call str 1 utf8 "kind" kind 1
+      ret item
+    0
+    next i
+  set discard call require 2 false call cat 2 call str 1 utf8 "Missing native frame control: " label
+  ret 0u
+
+fn t_event 4 project uint state uint control uint inputval uint uint do 1 current uint 3
+  set current call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "project"
+  if call same 2 current 0u 1
+    set current project
+  0
+  ret call t_invoke 2 call str 1 utf8 "desktop_event" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"state\":\"$1\",\"event\":\"$2\",\"input\":\"$3\"}" @build append 1 4 call arr 0 current state call key 2 control call str 1 utf8 "event" inputval
+
+fn t_apply 2 project uint response uint uint do 5 state uint request uint result uint discard uint i int 5
+  set state call key 2 response call str 1 utf8 "state"
+  set i 0
+  while lt i 16 6
+    set request call key 2 response call str 1 utf8 "request"
+    if call same 2 request 0u 1
+      ret state
+    0
+    set result call t_invoke 2 call key 2 request call str 1 utf8 "op" call key 2 request call str 1 utf8 "input"
+    set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"state\":\"$1\",\"after\":\"$2\",\"result\":\"$3\"}" @build append 1 4 call arr 0 project state call key 2 request call str 1 utf8 "after" result
+    set state call key 2 response call str 1 utf8 "state"
+    next i
+  set discard call require 2 false call str 1 utf8 "native request chain exceeded bound"
+  ret state
+
+fn t_edit 5 project uint state uint label uint kind uint value uint uint do 2 frame uint control uint 3
+  set frame call t_frame 2 project state
+  set control call t_control 3 frame label kind
+  ret call t_apply 2 project call t_event 4 project state control call shape 2 call str 1 utf8 "{\"value\":\"$0\"}" @build append 1 1 call arr 0 value
+
+fn t_click 3 project uint state uint label uint uint do 2 frame uint control uint 3
+  set frame call t_frame 2 project state
+  set control call t_control 3 frame label call str 1 utf8 "button"
+  ret call t_apply 2 project call t_event 4 project state control call obj 0
+
+fn t_mkdir 1 path uint uint ret host test_mkdir uint 1 uint path
+
+fn t_remove 1 path uint uint ret host test_remove uint 1 uint path
+
+fn t_read 1 path uint uint ret host test_read uint 1 uint path
+
+fn t_git 2 path uint args uint uint ret host test_git uint 2 uint path uint args
+
+fn t_init_git 0  uint do 1 discard uint 5
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"init\",\"-b\",\"main\"]"
+  set discard call t_write 2 call str 1 utf8 "a.txt" call str 1 utf8 "a-old\n"
+  set discard call t_write 2 call str 1 utf8 "b.txt" call str 1 utf8 "b-old\n"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"add\",\"a.txt\",\"b.txt\"]"
+  ret call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"commit\",\"-m\",\"initial\"]"
+
+fn t_find_json 3 frame uint path uint value uint uint do 2 row uint discard uint 3
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT value AS \"control:json\" FROM json_each(?1,'$.controls') WHERE json_extract(value,?2) IS ?3 LIMIT 1" @build append 1 3 call arr 0 frame path value 0
+  set discard call require 2 not call same 2 row 0u call cat 2 call str 1 utf8 "Missing control match at " path
+  ret call key 2 row call str 1 utf8 "control"
+
+fn t_has_json 3 frame uint path uint value uint bool ret lt 0 call size 1 call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?1,'$.controls') WHERE json_extract(value,?2) IS ?3 LIMIT 1" @build append 1 3 call arr 0 frame path value
+
+fn t_turn 1 job uint uint ret call decode 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT content FROM files WHERE path='turns/'||?||'/input.json'" @build append 1 1 call arr 0 call key 2 job call str 1 utf8 "job" 0 call str 1 utf8 "content"
+
+fn t_transcript 1 frame uint uint ret call query 2 call str 1 utf8 "SELECT value AS \"control:json\" FROM json_each(?,'$.controls') WHERE value->>'$.role'='outgoing' ORDER BY CAST(key AS INTEGER)" @build append 1 1 call arr 0 frame
+
+fn t_cursor 4 project uint state uint body uint caret uint uint do 2 frame uint controlval uint 3
+  set frame call t_frame 2 project state
+  set controlval call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline"
+  ret call t_apply 2 project call t_event 4 project state controlval call shape 2 call str 1 utf8 "{\"value\":\"$0\",\"start\":\"$1\",\"end\":\"$1\"}" @build append 1 2 call arr 0 body caret
+
+fn t_move 2 sourceval uint destination uint uint ret host test_move uint 2 uint sourceval uint destination
+
+fn t_answer 4 project uint question uint answer uint nonce uint uint do 3 intake uint row uint discard uint 6
+  set discard call t_invoke 2 call str 1 utf8 "submit" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"key\":\"$1\",\"text\":\"$2\",\"reply\":\"$3\"}" @build append 1 4 call arr 0 project nonce answer question
+  set intake call t_next 0
+  set discard call t_equal 2 call key 2 call key 2 call t_turn 1 intake call str 1 utf8 "delivery" call str 1 utf8 "question_batch" 0u
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT session FROM questions WHERE id=?" @build append 1 1 call arr 0 question 0
+  set discard call t_respond 3 intake @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"MESSAGE\",\"summary\":\"Deliver selected answer.\",\"destination\":\"$0\",\"question\":\"$1\",\"payload\":\"$2\",\"revision\":1,\"attachments\":[]}" @build append 1 3 call arr 0 call key 2 row call str 1 utf8 "session" question answer call str 1 utf8 "wait_for"
+  ret call t_next 0
+
+fn t_receive_error 3 job uint actions uint nextmode uint uint ret call t_error 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":{\"message\":{\"params\":{\"item\":{\"text\":\"$2\"}}}}}" @build append 1 3 call arr 0 call key 2 job call str 1 utf8 "job" call key 2 job call str 1 utf8 "attempt" call encode 1 call t_envelope 2 actions nextmode
+
+fn t_send_error 2 job uint body uint uint ret call t_error 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":{\"message\":{\"params\":{\"item\":{\"text\":\"$2\"}}}}}" @build append 1 3 call arr 0 call key 2 job call str 1 utf8 "job" call key 2 job call str 1 utf8 "attempt" call encode 1 body
+
+fn t_done 2 job uint receipt uint uint ret call t_invoke 2 call str 1 utf8 "tool_done" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"state\":\"$1\",\"result\":\"$2\"}" @build append 1 3 call arr 0 call key 2 job call str 1 utf8 "job" call key 2 job call str 1 utf8 "state" receipt
+
+fn t_batch_count 1 sourceval uint uint ret call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE input->>'$.tool_batch_source'=?" @build append 1 1 call arr 0 call key 2 sourceval call str 1 utf8 "job" 0 call str 1 utf8 "n"
+
+fn t_node 2 nodes uint label uint uint do 2 row uint discard uint 3
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT value AS \"node:json\" FROM json_each(?) WHERE value->>'$.label'=? LIMIT 1" @build append 1 2 call arr 0 nodes label 0
+  set discard call require 2 not call same 2 row 0u call cat 2 call str 1 utf8 "Missing knowledge node: " label
+  ret call key 2 row call str 1 utf8 "node"
+
+fn t_knowledge_setup 1 project uint uint do 1 discard uint 4
+  set discard call t_write 2 call str 1 utf8 "SPEC.md" call str 1 utf8 "# Price calculation\nUse quote_price for the settlement amount.\n"
+  set discard call t_write 2 call str 1 utf8 "pricing.rs" call str 1 utf8 "pub fn quote_price(amount: i64) -> i64 { amount + 1 }\n"
+  set discard call t_write 2 call str 1 utf8 ".private.md" call str 1 utf8 "hidden_fixture_sentinel"
+  ret call t_invoke 2 call str 1 utf8 "knowledge_graph" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"op\":\"refresh\"}" @build append 1 1 call arr 0 project
+
+fn t_custom_frame 2 view uint state uint uint ret call t_invoke 2 call str 1 utf8 "desktop_frame" call shape 2 call str 1 utf8 "{\"view\":\"$0\",\"state\":\"$1\"}" @build append 1 2 call arr 0 view state
+
+fn t_custom_click 4 project uint view uint state uint label uint uint do 2 frame uint controlval uint 3
+  set frame call t_custom_frame 2 view state
+  set controlval call t_control 3 frame label call str 1 utf8 "button"
+  ret call t_apply 2 project call t_event 4 project state controlval call obj 0
+
+fn t_recalled 2 job uint nodeid uint bool ret lt 0 call size 1 call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?1,'$.knowledge_context.nodes') WHERE value->>'$.id'=?2" @build append 1 2 call arr 0 call t_turn 1 job nodeid

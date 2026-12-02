@@ -1,0 +1,184 @@
+fluxr 1
+
+fn t_markdown_source 0 uint ret call str 1 @text r####"fluxr 1
+
+fn byte_length 1 value list uint uint do 1 n uint 3
+set n 0u
+while not empty value 2
+pop value
+set n add n 1u
+ret n
+
+fn path_length 1 value list list uint uint do 1 n uint 3
+set n 0u
+while not empty value 2
+pop value
+set n add n 1u
+ret n
+
+fn equal_bytes 2 a list uint b list uint bool do 0  2
+while and not empty a not empty b 3
+if not eq last a last b 1
+ret false
+0
+
+pop a
+pop b
+ret and empty a empty b
+
+fn dirname 1 path list uint list uint do 0  2
+while not empty path 2
+if eq last path 47u 1
+ret path
+0
+
+pop path
+ret path
+
+fn reverse 1 value list uint list uint do 1 out list uint 3
+set out list uint 0
+while not empty value 2
+push out last value
+pop value
+ret out
+
+fn normalized 2 origin list uint target list uint list uint do 9 combined list uint parts list list uint piece list uint i uint n uint byte uint out list uint part list uint k uint 12
+if and not empty target eq at target 0u 47u 1
+set combined target
+4
+set combined call dirname 1 origin
+set i 0u
+set n call byte_length 1 target
+while lt i n 2
+push combined at target i
+set i add i 1u
+set parts list list uint 0
+set piece list uint 0
+push combined 47u
+set i 0u
+set n call byte_length 1 combined
+while lt i n 3
+set byte at combined i
+if eq byte 47u 2
+if call equal_bytes 2 piece utf8 ".." 2
+if empty parts 1
+ret utf8 "\u0000"
+0
+
+pop parts
+1
+if and not empty piece not call equal_bytes 2 piece utf8 "." 1
+push parts piece
+0
+
+set piece list uint 0
+1
+push piece byte
+set i add i 1u
+set out list uint 0
+set i 0u
+set n call path_length 1 parts
+while lt i n 5
+if lt 0u i 1
+push out 47u
+0
+
+set part at parts i
+set k 0u
+while lt k call byte_length 1 part 2
+push out at part k
+set k add k 1u
+set i add i 1u
+ret out
+
+fn has_path 2 paths list list uint target list uint bool do 0  2
+while not empty paths 2
+if call equal_bytes 2 last paths target 1
+ret true
+0
+
+pop paths
+ret false
+
+pub run 3 paths list list uint origins list list uint targets list list uint list uint do 3 out list uint resolved list uint indexval uint 5
+set out list uint 0
+set indexval call path_length 1 targets
+while not empty targets 6
+if empty origins 1
+ret list uint 1 18446744073709551615u
+0
+
+set indexval sub indexval 1u
+set resolved call normalized 2 last origins last targets
+if not call has_path 2 paths resolved 1
+push out indexval
+0
+
+pop origins
+pop targets
+if not empty origins 1
+ret list uint 1 18446744073709551615u
+0
+
+ret call reverse 1 out
+"####
+
+pub test_authored_markdown_qualifies_against_portable_fixtures 0  bool do 5 p uint discard uint good uint qualified uint receipt uint 8
+  set p call t_project 0
+  set good call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call shape 2 call str 1 utf8 "{\"name\":\"markdown\",\"source\":\"$0\",\"export\":\"run\",\"capability\":\"markdown.relative_links\"}" @build append 1 1 call arr 0 call t_markdown_source 0 call str 1 utf8 "project" p call str 1 utf8 "version"
+  set qualified call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 good call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 qualified call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set receipt call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call decode 1 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":[{\"list\":[{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":103},{\"u64\":117},{\"u64\":105},{\"u64\":100},{\"u64\":101},{\"u64\":47},{\"u64\":115},{\"u64\":116},{\"u64\":97},{\"u64\":114},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]},{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":99},{\"u64\":111},{\"u64\":110},{\"u64\":116},{\"u64\":97},{\"u64\":99},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]},{\"list\":[{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":103},{\"u64\":117},{\"u64\":105},{\"u64\":100},{\"u64\":101},{\"u64\":47},{\"u64\":115},{\"u64\":116},{\"u64\":97},{\"u64\":114},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]},{\"list\":[{\"list\":[{\"u64\":46},{\"u64\":46},{\"u64\":47},{\"u64\":99},{\"u64\":111},{\"u64\":110},{\"u64\":116},{\"u64\":97},{\"u64\":99},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]}]}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "value" call decode 1 call str 1 utf8 "{\"list\":[]}"
+  set discard call t_equal 2 call key 2 call key 2 receipt call str 1 utf8 "execution" call str 1 utf8 "route" call str 1 utf8 "portable"
+  ret true
+
+pub test_qualification_counterexample_and_exact_snapshots 0  bool do 12 p uint discard uint snapshotval uint bad uint author uint rejected uint good uint accepted uint clean uint examples uint changed uint broken uint 37
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "docs/guide"
+  set discard call t_mkdir 1 call str 1 utf8 "examples"
+  set discard call t_write 2 call str 1 utf8 "docs/guide/start.md" call str 1 utf8 "[contact](../contact.md)\n"
+  set discard call t_write 2 call str 1 utf8 "docs/contact.md" call str 1 utf8 "Contact"
+  set discard call t_write 2 call str 1 utf8 "examples/example.md" call str 1 utf8 "[missing](missing.md)\n"
+  set snapshotval call key 2 call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p call str 1 utf8 "snapshot"
+  set bad call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"markdown\",\"source\":\"fluxr 1\\npub run 3 paths list list uint origins list list uint targets list list uint list uint ret list uint 0\",\"export\":\"run\",\"capability\":\"markdown.relative_links\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set author call t_invoke 2 call str 1 utf8 "tool_test" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\",\"case\":{\"arguments\":[{\"list\":[{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":103},{\"u64\":117},{\"u64\":105},{\"u64\":100},{\"u64\":101},{\"u64\":47},{\"u64\":115},{\"u64\":116},{\"u64\":97},{\"u64\":114},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]},{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":99},{\"u64\":111},{\"u64\":110},{\"u64\":116},{\"u64\":97},{\"u64\":99},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]},{\"list\":[{\"list\":[{\"u64\":100},{\"u64\":111},{\"u64\":99},{\"u64\":115},{\"u64\":47},{\"u64\":103},{\"u64\":117},{\"u64\":105},{\"u64\":100},{\"u64\":101},{\"u64\":47},{\"u64\":115},{\"u64\":116},{\"u64\":97},{\"u64\":114},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]},{\"list\":[{\"list\":[{\"u64\":46},{\"u64\":46},{\"u64\":47},{\"u64\":99},{\"u64\":111},{\"u64\":110},{\"u64\":116},{\"u64\":97},{\"u64\":99},{\"u64\":116},{\"u64\":46},{\"u64\":109},{\"u64\":100}]}]}],\"inputs\":[],\"expected\":{\"list\":[]}}}" @build append 1 1 call arr 0 bad call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "passed" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "provisional" call decode 1 call str 1 utf8 "true"
+  set rejected call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 bad call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 rejected call str 1 utf8 "active" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 rejected call str 1 utf8 "checks" 1 call str 1 utf8 "expected" call decode 1 call str 1 utf8 "{\"list\":[{\"u64\":0}]}"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 rejected call str 1 utf8 "checks" 1 call str 1 utf8 "observed" call decode 1 call str 1 utf8 "{\"list\":[]}"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"version\":\"$0\",\"arguments\":{\"snapshot\":\"$1\"}}" @build append 1 2 call arr 0 bad snapshotval call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set good call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call shape 2 call str 1 utf8 "{\"name\":\"markdown\",\"source\":\"$0\",\"export\":\"run\",\"capability\":\"markdown.relative_links\"}" @build append 1 1 call arr 0 call t_markdown_source 0 call str 1 utf8 "project" p call str 1 utf8 "version"
+  set accepted call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 good call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 accepted call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set clean call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":{\"snapshot\":\"$0\"}}" @build append 1 1 call arr 0 snapshotval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 clean call str 1 utf8 "count" call integer 1 0
+  set discard call t_equal 2 call key 2 clean call str 1 utf8 "findings" call decode 1 call str 1 utf8 "[]"
+  set discard call t_equal 2 call key 2 call key 2 clean call str 1 utf8 "source_selection" call str 1 utf8 "snapshot" snapshotval
+  set examples call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":{\"snapshot\":\"$0\",\"include_examples\":true}}" @build append 1 1 call arr 0 snapshotval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 examples call str 1 utf8 "count" call integer 1 1
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 examples call str 1 utf8 "findings" 0 call str 1 utf8 "path" call str 1 utf8 "examples/example.md"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 examples call str 1 utf8 "findings" 0 call str 1 utf8 "target" call str 1 utf8 "missing.md"
+  set discard call t_equal 2 call key 2 call key 2 examples call str 1 utf8 "execution" call str 1 utf8 "route" call str 1 utf8 "portable"
+  set discard call t_remove 1 call str 1 utf8 "docs/contact.md"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":{\"snapshot\":\"$0\"}}" @build append 1 1 call arr 0 snapshotval call str 1 utf8 "project" p call str 1 utf8 "count" call integer 1 0
+  set changed call key 2 call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p call str 1 utf8 "snapshot"
+  set broken call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":{\"snapshot\":\"$0\"}}" @build append 1 1 call arr 0 changed call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 broken call str 1 utf8 "count" call integer 1 1
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 broken call str 1 utf8 "findings" 0 call str 1 utf8 "path" call str 1 utf8 "docs/guide/start.md"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 broken call str 1 utf8 "findings" 0 call str 1 utf8 "target" call str 1 utf8 "../contact.md"
+  set discard call require 2 not call same 2 call key 2 call nth 2 call key 2 broken call str 1 utf8 "findings" 0 call str 1 utf8 "digest" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_reference_percent_encoded_unicode_paths_follow_commonmark 0  bool do 4 p uint discard uint snapshotval uint good uint 9
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "docs/guide"
+  set discard call t_write 2 call str 1 utf8 "docs/guide/start.md" call str 1 utf8 "[contact][who]\n\n[who]: ../caf%C3%A9.md#section\n\n[remote](https://example.invalid/)\n[anchor](#local)\n"
+  set discard call t_write 2 call str 1 utf8 "docs/café.md" call str 1 utf8 "# Contact"
+  set snapshotval call key 2 call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p call str 1 utf8 "snapshot"
+  set good call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call shape 2 call str 1 utf8 "{\"name\":\"markdown\",\"source\":\"$0\",\"export\":\"run\",\"capability\":\"markdown.relative_links\"}" @build append 1 1 call arr 0 call t_markdown_source 0 call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 good call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"markdown\",\"arguments\":{\"snapshot\":\"$0\"}}" @build append 1 1 call arr 0 snapshotval call str 1 utf8 "project" p call str 1 utf8 "count" call integer 1 0
+  ret true

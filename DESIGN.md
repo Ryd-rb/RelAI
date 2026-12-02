@@ -1,5 +1,7 @@
 # RelAI implementation design
 
+RelAI application behavior and executable tests are authored in checked FluxR. FluxR owns the VM, native standard library, test framework and release binaries. The RelAI checkout contains its application bundle, test suites and launch scripts.
+
 ## Objective and scope
 
 Build a local checked FluxR harness with one permanent relay per project. Implement RelAI behavior in FluxR. Extend the language and its reusable runtime services when the application needs a missing capability.
@@ -94,7 +96,7 @@ Use one name for each item. The terms below also supply the first entries in the
 | Skill | An installable package of instructions, references, and optional tool links or FluxR drafts. |
 | Skill version | The exact package contents and source identity that the harness recorded at installation. |
 | FluxR VM | The embedded Rust evaluator for checked FluxR tool code. The daemon gives it one tool job at a time. |
-| Host service | A Rust function that the daemon makes available to FluxR through a typed interface. |
+| Host service | A native capability in the FluxR standard library with a typed interface. |
 | Tool draft | Immutable FluxR source and its contract before qualification and activation. |
 | Tool contract | The types of input and output, the supported inputs, and the capabilities necessary to run a tool. |
 | Qualification | The checks that an exact tool version must pass to become eligible for activation. |
@@ -104,7 +106,7 @@ Use one name for each item. The terms below also supply the first entries in the
 | Tool registry | The records of tool versions, qualification, activation, and default bindings. |
 | Effect request | Typed data that identifies a requested change. The harness decides if it can make the change. |
 | Effect receipt | A record of the expected state, actual result, and recovery state for a change. |
-| Connector | A typed Rust interface to an authorized external data service. |
+| Connector | A checked RelAI definition that uses FluxR’s typed transport to reach an authorized external data service. |
 | Schedule | A persistent rule for when the daemon can start a specified action. |
 | Tombstone | A record that identifies unavailable content without keeping its contents. |
 
@@ -184,9 +186,9 @@ The harness validates the complete envelope before it admits any action. The har
 | `RESULT` | Include findings or an artifact reference, and evidence references. Use `result_kind` to distinguish `report` and `final`. Follow the final result checks for `final`. |
 | `PROPOSE_TOOL` | Include FluxR source, its contract, its purpose, and author tests. The harness records the draft as a `.fluxr` file. |
 | `TEST_TOOL` | Identify the exact draft digest, test purpose, and allowed input. The harness selects required acceptance checks for qualification. |
-| `RUN_TOOL` | Identify the active version or exact draft digest, inputs, typed arguments, and prerequisites. A draft blocks invocation until Rust activates that exact version. Use this action for built-in tools also. |
+| `RUN_TOOL` | Identify the active version or exact draft digest, inputs, typed arguments, and prerequisites. A draft blocks invocation until the checked registry activates that exact version. Use this action for built-in tools also. |
 
-Write one JSON file for each admitted action. Use `<ACTION>-<action_id>.json`. For `MESSAGE`, insert the destination session ID before the action ID. For a reply, also insert the question ID before the action ID. Rust assigns all IDs. Bind file and payload to the same committed record. Store `.fluxr` source separately with its digest. A tool or acceptance receipt stays a record unless a delivery uses a file.
+Write one JSON file for each admitted action. Use `<ACTION>-<action_id>.json`. For `MESSAGE`, insert the destination session ID before the action ID. For a reply, also insert the question ID before the action ID. RelAI obtains opaque IDs through the FluxR standard library. Bind file and payload to the same committed record. Store `.fluxr` source separately with its digest. A tool or acceptance receipt stays a record unless a delivery uses a file.
 
 Give the discriminator `TASK`, `ASK`, `MESSAGE`, `RESULT`, and `RUN_TOOL`. Limit its tool calls to project lookups and jobs within the user's request. A user request can include an explicit dictionary definition. Give assignment workers these same actions within their assignment scope. Give tool authors `PROPOSE_TOOL` and `TEST_TOOL` in addition. Use the improvement session's action contract for its role.
 
@@ -212,7 +214,7 @@ Give each session one model role when the harness starts it. Keep that role for 
 | Synthesizer (`synthesizer`) | Combine selected results and evidence as an assigned deliverable. Report unresolved differences and holds. | `gpt-6.2-sol` | `medium` |
 | Workflow improver (`workflow_improver`) | Examine completed requests. Create, repair, and test reusable tools. Publish verified improvements to project workflows. | `gpt-6.2-sol` | `medium` |
 
-A model role gives no authority to accept work, activate tools, or commit effects. Use the verifier, registry, and effect rules for those operations. Use Rust for job scheduling, read selection, cache decisions, protocol validation, and tool qualification. These operations have no model preset.
+A model role gives no authority to accept work, activate tools, or commit effects. Use the verifier, registry, and effect rules for those operations. Use checked FluxR for job scheduling, read selection, cache decisions, protocol validation, and tool qualification. These operations have no model preset.
 
 ### Model settings and turn seal
 
@@ -283,7 +285,7 @@ Give each follow-up task an unmet criterion or a reason that depends on current 
 
 ### Final result and request closure
 
-Require a discriminator proposal to close a request that has a fan-out. Show a worker `RESULT` of kind `report` as assignment evidence. For a request without a fan-out, the discriminator can give a final result when the acceptance checks pass. For a routed tool request with no fan-out, Rust can make the final `RESULT` from the successful tool receipt. Apply the same final checks. If its tool fails and no retry remains, show the failure and mark the request failed. A typed invocation outside a routed request returns only its tool receipt.
+Require a discriminator proposal to close a request that has a fan-out. Show a worker `RESULT` of kind `report` as assignment evidence. For a request without a fan-out, the discriminator can give a final result when the acceptance checks pass. For a routed tool request with no fan-out, the checked relay can make the final `RESULT` from the successful tool receipt. Apply the same final checks. If its tool fails and no retry remains, show the failure and mark the request failed. A typed invocation outside a routed request returns only its tool receipt.
 
 Use a direct tool as the closing action only if its validated receipt can satisfy every acceptance criterion. If the work needs interpretation of the receipt, use an assignment for that work.
 
@@ -503,7 +505,7 @@ Give the user controls to inspect, update, and remove installed skills. An updat
 
 ### Daemon and VM
 
-Link the FluxR Rust source admission and portable VM code into the daemon. Use the checked source parser and runtime in process. The project compiler's CLI and Python frontend are outside the invocation path. Pin the FluxR revision and runtime configuration. Use one VM for draft tests, qualification, and every tool invocation. A built-in tool has a checked FluxR entry point that calls its Rust host service. Disable native execution tiers for tool code. [FluxR runtime guide](https://github.com/Ryd-rb/FluxR-lang/blob/main/docs/unified-runtime-v1.md)
+Use the FluxR application host, which includes source admission and the portable VM. Use the checked source parser and runtime in process. The project compiler's CLI and Python frontend are outside the invocation path. Pin the FluxR revision and runtime configuration. Use one VM for draft tests, qualification, and every tool invocation. A built-in tool has a checked FluxR entry point that calls its FluxR standard-library service. Disable native execution tiers for tool code. [FluxR runtime guide](https://github.com/Ryd-rb/FluxR-lang/blob/main/docs/unified-runtime-v1.md)
 
 Allow one active tool job in the VM at a time. The scheduler can continue to route work and make concurrent model calls while tool jobs wait. Keep model credentials in the daemon's OpenAI adapter. Tool code cannot read those credentials.
 
@@ -519,17 +521,17 @@ Apply the tool contract and the user's instructions to exact operation targets. 
 
 ### Call isolation and limits
 
-Give each tool job fresh VM call state, limits, and a new table of input handles. Bind the declared host services and inputs in Rust before the call. Each host service validates its arguments and operation rules. A handle from another job gives no access. A host service cannot enter the VM again or start a new tool job. Clear call state and handles when the call ends. During testing, only the test job can call the draft's VM module.
+Give each tool job fresh VM call state, limits, and a new table of input handles. Have the FluxR host bind the declared services and inputs before the call. Each host service validates its arguments and operation rules. A handle from another job gives no access. A host service cannot enter the VM again or start a new tool job. Clear call state and handles when the call ends. During testing, only the test job can call the draft's VM module.
 
-Give tool code typed arguments and handles for snapshots, live paths, or artifacts. Resolve handles in Rust. At the FluxR service interface, use supported scalar and list values or opaque handles. Keep record layout and ownership in the Rust adapter. Tool output is data. It cannot issue a relay action. For a change, the VM returns a typed effect request. A guest callback cannot commit a live write or external action. Rust checks and executes effects after the VM call. Bound scratch data to the tool job.
+Give tool code typed arguments and handles for snapshots, live paths, or artifacts. Resolve handles inside the FluxR host. At the FluxR service interface, use supported scalar and list values or opaque handles. Keep the native record layout and ownership in the FluxR standard library. Tool output is data. It cannot issue a relay action. For a change, the VM returns a typed effect request. A guest callback cannot commit a live write or external action. RelAI checks effect authority in FluxR. The host executes the authorized operation after the VM call. Bound scratch data to the tool job.
 
-Bound source size and compilation work. Set VM limits for fuel, cells, and frames. Limit Rust buffers, host service calls, and output separately. VM fuel cannot interrupt a Rust callback. Use callbacks only for bounded work with an enforced deadline. Do work that can block for longer in a separate in-process job phase. Resume with typed input in a new VM call. Give the whole job a receipt only after its required phases finish. Record cancellation immediately. Wait for the active VM call to end before starting another. Discard output from a cancelled call. [FluxR current status](https://github.com/Ryd-rb/FluxR-lang/blob/main/docs/current-status.md)
+Bound source size and compilation work. Set VM limits for fuel, cells, and frames. Limit native buffers, host service calls, and output separately. VM fuel cannot interrupt a native callback. Use callbacks only for bounded work with an enforced deadline. Do work that can block for longer in a separate in-process job phase. Resume with typed input in a new VM call. Give the whole job a receipt only after its required phases finish. Record cancellation immediately. Wait for the active VM call to end before starting another. Discard output from a cancelled call. [FluxR current status](https://github.com/Ryd-rb/FluxR-lang/blob/main/docs/current-status.md)
 
 ### Git and filesystem services
 
-Use `gix` from gitoxide for Git objects, refs, history, worktree operations, and fetch. Use its component crates and in-process Rust adapters for operations that need more than a public `gix` call. Use an in-process Rust Smart HTTPS send-pack adapter for `git.push` if needed. Use `gix` objects and pack data in that adapter. Use only approved HTTPS remotes. Keep credentials in the in-process adapter. Disable Git hooks, external filters, credential helpers, and executable fallbacks. Verify the exact pinned implementation of each operation on Windows. [gix API](https://docs.rs/gix/latest/gix/) · [Gitoxide capability status](https://github.com/GitoxideLabs/gitoxide/blob/main/crate-status.md)
+The FluxR Git standard library uses `gix` from gitoxide for Git objects, refs, history, worktree operations, and fetch. Use its component crates and in-process Rust adapters for operations that need more than a public `gix` call. Use the FluxR Smart HTTPS send-pack adapter for `git.push` if needed. Use `gix` objects and pack data in that adapter. Use only approved HTTPS remotes. Keep credentials in the in-process adapter. Disable Git hooks, external filters, credential helpers, and executable fallbacks. Verify the exact pinned implementation of each operation on Windows. [gix API](https://docs.rs/gix/latest/gix/) · [Gitoxide capability status](https://github.com/GitoxideLabs/gitoxide/blob/main/crate-status.md)
 
-Use Rust standard-library APIs for filesystem and text operations. Use `std::fs::read_dir` for directory lists. Use `std::fs::read` or `std::io::Read` for file data. Use `std::fs::remove_file` for a file removal. Resolve live paths and check the actual targets. Enforce containment for relative paths, archive entries, and staging paths. Reject an unexpected link traversal. Keep committed artifact bytes fixed until authorized erasure. [Rust filesystem APIs](https://doc.rust-lang.org/std/fs/)
+Use the FluxR filesystem standard library to list directories, read file data and apply authorized removals. Resolve live paths and check the actual targets. Enforce containment for relative paths, archive entries, and staging paths. Reject an unexpected link traversal. Keep committed artifact bytes fixed until authorized erasure. [Rust filesystem APIs](https://doc.rust-lang.org/std/fs/)
 
 ### Writes and recovery
 
@@ -591,7 +593,7 @@ Check each caller's permission and scope revision again before delivery. Show wh
 
 ### Watchers and invalidation
 
-Start recursive Windows directory notifications for each registered local root before the baseline scan. Watch the root's parent for removal, replacement, or rename of the root. Do not read unrelated files in the parent. Use the Windows notification API through an in-process Rust adapter. Keep the watcher in the daemon. [Windows directory notifications](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)
+Start recursive Windows directory notifications for each registered local root before the baseline scan. Watch the root's parent for removal, replacement, or rename of the root. Do not read unrelated files in the parent. Use the Windows notification API through the FluxR watcher. Keep the watcher in the daemon. [Windows directory notifications](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)
 
 Process file writes, creation, deletion, replacement, renames, and applicable metadata changes. Invalidate the file bytes, line indexes, and tool results for the changed path and file identity. A rename invalidates both paths and the related directory listings. Invalidate dependent subtree results when directory contents change. Treat a recorded absence as a dependency of its parent directory. Mark affected dependencies dirty before the daemon starts a live write. Reconcile their state before reuse.
 
@@ -611,7 +613,7 @@ Keep line offsets for the same file version. Convert line requests to byte range
 
 This catalog maps common harness capabilities to RelAI tools and protocol actions. It uses the published Codex, Claude Code, OpenCode, and OpenAI API tool sets. Tool names in this catalog are RelAI registry IDs. The registry gives each active tool a dictionary entry with the `⚙` marker. [Codex tool registration](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/spec_plan.rs) · [Claude Code tools](https://code.claude.com/docs/en/tools-reference) · [OpenCode tools](https://opencode.ai/docs/tools/) · [OpenAI API tools](https://developers.openai.com/api/docs/guides/tools)
 
-For each tool, specify its input schema, output schema, scope, effects, limits, and cancellation behavior. A checked FluxR entry point implements the tool or calls a typed Rust host service. Bind the registry ID to the exact FluxR export and host service signatures. Use the Rust standard library when it provides the operation. For Git, specialized formats, and pattern matching, use embedded Rust libraries as necessary. Tools have no executable fallback.
+For each tool, specify its input schema, output schema, scope, effects, limits, and cancellation behavior. A checked FluxR entry point implements the tool or calls a typed FluxR standard-library service. Bind the registry ID to the exact FluxR export and host service signatures. Put native adapters for Git, specialized formats and pattern matching in the FluxR standard library. Tools have no executable fallback.
 
 ### File, repository read, and project tools
 
@@ -661,7 +663,7 @@ Use these protocol actions and states when a common harness tool changes schedul
 | Apply changes to a checkout | `patch.apply` | Apply a staged patch under the write and recovery rules. |
 | Make a directory or write new file bytes | `fs.mkdir`, `fs.write` | Create one specified directory or write one staged artifact to one file. Check the expected destination state. |
 | Copy, move, or remove live files or directories | `fs.copy`, `fs.move`, `fs.remove` | Copy or move one regular file. Remove one file or one empty directory. Use the write and recovery rules. |
-| Git blame, staging, commit, and worktrees | `git.blame`, `git.stage`, `git.commit`, `git.worktree_create`, `git.worktree_remove` | Use verified in-process Rust Git operations. Each write checks its exact project and expected state. |
+| Git blame, staging, commit, and worktrees | `git.blame`, `git.stage`, `git.commit`, `git.worktree_create`, `git.worktree_remove` | Use the verified Git operations in the FluxR standard library. Each write checks its exact project and expected state. |
 | Branch management and Git transport | `git.branch`, `git.fetch`, `git.push` | Create, list, or delete approved branch refs. Fetch and push under the Git transport and write rules. |
 | Code navigation and language intelligence | `code.symbols`, `code.definition`, `code.references`, `code.diagnostics` | Use the embedded FluxR analyzer and an embedded Rust analyzer. Use source and available workspace metadata to identify exact spans. Report unresolved references and unavailable analysis explicitly. |
 | Semantic retrieval | `project.semantic_find` | Match query terms to project concepts through the dictionary. Rank indexed passages by those concepts. Return exact source references. |
@@ -796,7 +798,7 @@ Set the shared interfaces and test data first. Supply a test provider, sample co
 | Dictionary and context | Owns dictionaries, markers, project instruction discovery, and context assembly. | Return scoped definitions and ordered turn inputs. Use the shared source services for discovery and reads. |
 | Skill installation and use | Owns package checks, installation records, version bindings, and scoped resource access. | Use the Git, archive, dictionary, and context contracts. Test installation and explicit use separately. |
 | Tool runtime and registry rules | Owns FluxR admission and execution, host interfaces, qualification checks, and tool receipts. | The runtime takes a pinned version or draft, inputs, limits, and tests. The scheduler commits activation through the store. |
-| Built-in tool catalog | Owns checked FluxR entry points and Rust services by capability group. | Use the shared host interfaces. Qualify each tool with its actual service and no child processes. |
+| Built-in tool catalog | Owns checked FluxR entry points and binds FluxR standard-library services by capability group. | Use the shared host interfaces. Qualify each tool with its actual service and no child processes. |
 | Filesystem and repository effects, and connectors | Owns host and repository write recovery, Git transport, external operations, credentials, and effect receipts. | Use the shared write and connector contracts. Test conflicts, interrupted writes, and uncertain external results. |
 | Project graph | Owns node identity, tree projection, evidence links, and recorded graph states. | Use the watcher, snapshot, project map, and relay event contracts. Test graph data and transitions. |
 | Relay UI | Owns tabs, composer attachments, model settings, dictionary manager, timeline, and graph views. | Use the authenticated local API and event cursor. Use non-image tests for layout and accessibility behavior. Review visuals manually. |
@@ -898,7 +900,7 @@ Complete the implementation only when every catalog entry and the system tests p
 2. Submit shell text, a native Rust declaration, and an unauthorized host service call. Make sure admission rejects each one.
 3. Run a tool until it reaches its fuel limit. Repeat with a cell limit and a bad handle. Make sure the next valid invocation succeeds.
 4. Make one invocation create call state and handles. Make sure a later invocation cannot read them after success or failure.
-5. Use a Git fixture with `git.exe` absent from `PATH`. Read its refs, trees, and blobs. List and read files with the Rust services. Remove an authorized temporary test file. Make sure the daemon starts no child process in any case.
+5. Use a Git fixture with `git.exe` absent from `PATH`. Read its refs, trees, and blobs. List and read files with the FluxR filesystem services. Remove an authorized temporary test file. Make sure the daemon starts no child process in any case.
 6. Read a file outside the project roots twice by host path. Make sure each read uses the Windows account and fresh data without a watch.
 7. Try the same access with an escaping project-relative path, an unexpected link, and a path the Windows account cannot read. Check the distinct failures.
 8. Make a host file change with an exact expected state. Repeat with the old state. Make sure the second request cannot overwrite the change.

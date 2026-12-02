@@ -1,0 +1,1591 @@
+fluxr 1
+
+pub test_blank_composer_0_cannot_send 0  bool do 6 p uint discard uint state uint frame uint button uint response uint 9
+  set p call t_project 0
+  set state call t_edit 5 p call obj 0 call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 ""
+  set frame call t_frame 2 p state
+  set button call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button"
+  set discard call t_equal 2 call key 2 button call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set response call t_event 4 p state button call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_blank_composer_1_cannot_send 0  bool do 6 p uint discard uint state uint frame uint button uint response uint 9
+  set p call t_project 0
+  set state call t_edit 5 p call obj 0 call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 " \r\n\t"
+  set frame call t_frame 2 p state
+  set button call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button"
+  set discard call t_equal 2 call key 2 button call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set response call t_event 4 p state button call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_blank_composer_2_cannot_send 0  bool do 6 p uint discard uint state uint frame uint button uint response uint 9
+  set p call t_project 0
+  set state call t_edit 5 p call obj 0 call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 " 　"
+  set frame call t_frame 2 p state
+  set button call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button"
+  set discard call t_equal 2 call key 2 button call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set response call t_event 4 p state button call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_starter_focuses_draft_without_sending_or_overwriting 0  bool do 7 p uint discard uint state uint frame uint starter uint response uint fieldval uint 18
+  set p call t_project 0
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set starter call t_control 3 frame call str 1 utf8 "Find how to run it" call str 1 utf8 "button"
+  set discard call t_equal 2 call key 2 starter call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "true"
+  set response call t_event 4 p state starter call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "focus" call key 2 frame call str 1 utf8 "composer"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set fieldval call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline"
+  set discard call t_equal 2 call key 2 fieldval call str 1 utf8 "value" call str 1 utf8 "How do I run this project locally? Include any prerequisites."
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "My own draft"
+  set response call t_event 4 p state starter call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "refresh" call str 1 utf8 "none"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "state" state
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM submissions" call integer 1 0
+  ret true
+
+pub test_unknown_model_operation_preserves_assignment 0  bool do 4 p uint discard uint before uint after uint 7
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"codex\",\"model\":\"original\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set before call query 2 call str 1 utf8 "SELECT * FROM presets" call arr 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"codex\",\"model\":\"replacement\",\"effort\":\"low\",\"operation\":\"sav\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set after call query 2 call str 1 utf8 "SELECT * FROM presets" call arr 0
+  set discard call t_equal 2 before after
+  ret true
+
+pub test_model_editor_keeps_project_and_global_drafts 0  bool do 4 p uint discard uint state uint frame uint 35
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"scope\":\"project\",\"provider\":\"codex\",\"model\":\"project-model\",\"effort\":\"high\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"scope\":\"global\",\"provider\":\"qwen\",\"model\":\"global-model\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Models"
+  set state call t_click 3 p state call str 1 utf8 "Edit assignment"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "project-model"
+  set state call t_edit 5 p state call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "project-draft"
+  set state call t_edit 5 p state call str 1 utf8 "Apply to" call str 1 utf8 "select" call str 1 utf8 "global"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Apply to" call str 1 utf8 "select" call str 1 utf8 "value" call str 1 utf8 "global"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Provider" call str 1 utf8 "select" call str 1 utf8 "value" call str 1 utf8 "qwen"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "global-model"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Reasoning effort" call str 1 utf8 "select" call str 1 utf8 "value" call str 1 utf8 "low"
+  set state call t_edit 5 p state call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "global-draft"
+  set state call t_edit 5 p state call str 1 utf8 "Apply to" call str 1 utf8 "select" call str 1 utf8 "project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "project-draft"
+  set state call t_edit 5 p state call str 1 utf8 "Apply to" call str 1 utf8 "select" call str 1 utf8 "global"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "global-draft"
+  set state call t_click 3 p state call str 1 utf8 "Save preset"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "project-model" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Edit assignment"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "global-draft"
+  set state call t_edit 5 p state call str 1 utf8 "Apply to" call str 1 utf8 "select" call str 1 utf8 "project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "project-draft"
+  ret true
+
+pub test_workspace_native_contract_and_model_navigation 0  bool do 6 p uint discard uint state uint frame uint response uint focusval uint 44
+  set p call t_project 0
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "theme" call str 1 utf8 "dark"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "conversation"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "touch_targets" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "gamepad" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Relay" call str 1 utf8 "button" call str 1 utf8 "role" call str 1 utf8 "selected"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "row" call key 2 call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call str 1 utf8 "row"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "role" call str 1 utf8 "primary"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "caption" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "lines" call integer 1 2
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "placeholder" call str 1 utf8 "Message project…"
+  set state call t_click 3 p state call str 1 utf8 "Models"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Models" call str 1 utf8 "button" call str 1 utf8 "role" call str 1 utf8 "selected"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Relay" call str 1 utf8 "button" call str 1 utf8 "role" call str 1 utf8 "nav"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Models" call str 1 utf8 "heading" call str 1 utf8 "area" call str 1 utf8 "header"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Overview" call str 1 utf8 "button" call str 1 utf8 "selected" call decode 1 call str 1 utf8 "true"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Edit assignment" call str 1 utf8 "button" call obj 0
+  set focusval call key 2 response call str 1 utf8 "focus"
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 focusval call key 2 call t_control 3 frame call str 1 utf8 "Provider" call str 1 utf8 "select" call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "section" call str 1 utf8 "model-settings"
+  set state call t_edit 5 p state call str 1 utf8 "Role" call str 1 utf8 "select" call str 1 utf8 "reviewer"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Reasoning effort" call str 1 utf8 "select" call str 1 utf8 "value" call str 1 utf8 "high"
+  set state call t_edit 5 p state call str 1 utf8 "Model ID" call str 1 utf8 "input" call str 1 utf8 "gpt-6.1-sol"
+  set state call t_click 3 p state call str 1 utf8 "Save preset"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "gpt-6.1-sol" call str 1 utf8 "heading" call str 1 utf8 "id" call str 1 utf8 "models/active"
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Search terms" call str 1 utf8 "input" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Dictionaries"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Manage dictionaries" call str 1 utf8 "button" call str 1 utf8 "expanded" call decode 1 call str 1 utf8 "false"
+  set state call t_click 3 p state call str 1 utf8 "Manage dictionaries"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Manage dictionaries" call str 1 utf8 "button" call str 1 utf8 "expanded" call decode 1 call str 1 utf8 "true"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Create dictionary" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_dismiss_status_keeps_exact_spaced_composer 0  bool do 6 p uint discard uint state uint frame uint response uint focusval uint 16
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "  keep this spacing  "
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "true"
+  set state call put 3 state call str 1 utf8 "status" call str 1 utf8 "Could not read a file."
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Could not read a file." call str 1 utf8 "label" call str 1 utf8 "row" call key 2 call t_control 3 frame call str 1 utf8 "Dismiss message" call str 1 utf8 "button" call str 1 utf8 "row"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Dismiss message" call str 1 utf8 "button" call obj 0
+  set focusval call key 2 response call str 1 utf8 "focus"
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "status" 0u
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 focusval call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "  keep this spacing  "
+  ret true
+
+pub test_file_only_message_keeps_exact_attachment_receipt 0  bool do 7 p uint discard uint state uint frame uint effectval uint captureval uint response uint 21
+  set p call t_project 0
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call obj 0
+  set captureval call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"notes.txt\",\"mime\":\"text/plain\",\"base64\":\"YQ==\"}" call str 1 utf8 "project" p
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":\"$3\"}" @build append 1 4 call arr 0 state p call key 2 effectval call str 1 utf8 "after" captureval
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Remove notes.txt · 1 byte" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "true"
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "You" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "Attached files\nnotes.txt"
+  set state call t_click 3 p state call str 1 utf8 "Attachment details"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "notes.txt · 1 byte" call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Attachment receipts"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "Immutable sent attachment receipts" call str 1 utf8 "detail" call str 1 utf8 "value" call key 2 captureval call str 1 utf8 "digest" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_attachment_removal_preserves_other_exact_receipt 0  bool do 9 p uint discard uint state uint frame uint effectval uint captureval uint response uint scopeval uint previous uint 19
+  set p call t_project 0
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call obj 0
+  set captureval call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"alpha.txt\",\"mime\":\"text/plain\",\"base64\":\"YQ==\"}" call str 1 utf8 "project" p
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":\"$3\"}" @build append 1 4 call arr 0 state p call key 2 effectval call str 1 utf8 "after" captureval
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call obj 0
+  set captureval call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"beta.txt\",\"mime\":\"text/plain\",\"base64\":\"Yg==\"}" call str 1 utf8 "project" p
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":\"$3\"}" @build append 1 4 call arr 0 state p call key 2 effectval call str 1 utf8 "after" captureval
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set scopeval call key 2 call key 2 call t_control 3 frame call str 1 utf8 "Remove alpha.txt · 1 byte" call str 1 utf8 "button" call str 1 utf8 "event" call str 1 utf8 "scope"
+  set previous call nth 2 call key 2 call key 2 call key 2 state call str 1 utf8 "drafts" scopeval call str 1 utf8 "attachments" 1
+  set discard call require 2 not call same 2 call key 2 previous call str 1 utf8 "digest" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Remove alpha.txt · 1 byte"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 state call str 1 utf8 "drafts" scopeval call str 1 utf8 "attachments" @build append 1 1 call arr 0 previous
+  ret true
+
+pub test_missing_git_and_worktree_grants_report_no_revocation 0  bool do 2 p uint discard uint 5
+  set p call t_project 0
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "git_revoke" call put 3 call decode 1 call str 1 utf8 "{\"grant\":\"missing\"}" call str 1 utf8 "project" p call decode 1 call str 1 utf8 "{\"revoked\":false}"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "worktree_revoke" call put 3 call decode 1 call str 1 utf8 "{\"grant\":\"missing\"}" call str 1 utf8 "project" p call decode 1 call str 1 utf8 "{\"revoked\":false}"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM events WHERE kind IN ('Git authority revoked','Worktree authority revoked')" call integer 1 0
+  ret true
+
+pub test_skills_selection_keeps_message_and_exact_choice_order 0  bool do 5 p uint discard uint state uint frame uint response uint 15
+  set p call t_project 0
+  set discard call query 2 call str 1 utf8 "INSERT INTO skills(id,project,name,digest,description,body,resources) VALUES('notes',?,'Notes','digest','Write notes','Body','[]')" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Keep my draft"
+  set state call t_click 3 p state call str 1 utf8 "Skills (0)"
+  set state call t_edit 5 p state call str 1 utf8 "Allow skills for this submission" call str 1 utf8 "multi" call decode 1 call str 1 utf8 "[\"notes\"]"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Skills (1)" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "skills" call decode 1 call str 1 utf8 "[\"notes\"]"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "text" call str 1 utf8 "Keep my draft"
+  set discard call query 2 call str 1 utf8 "INSERT INTO skills(id,project,name,digest,description,body,resources) VALUES('new-notes',?,'Notes','different','Write notes','Body','[]')" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Allow skills for this submission" call str 1 utf8 "multi" call str 1 utf8 "choices" call decode 1 call str 1 utf8 "[{\"value\":\"new-notes\",\"label\":\"Notes (different)\"},{\"value\":\"notes\",\"label\":\"Notes (digest)\"}]"
+  ret true
+
+pub test_long_answer_publishes_exact_text_and_stable_expansion 0  bool do 9 p uint discard uint state uint frame uint jobval uint body uint preview uint expandedid uint response uint 23
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Explain the changes."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set body call str 1 utf8 "Line 1 with café.\nLine 2 with café.\nLine 3 with café.\nLine 4 with café.\nLine 5 with café.\nLine 6 with café.\nLine 7 with café.\nLine 8 with café.\nLine 9 with café.\nLine 10 with café.\nLine 11 with café.\nLine 12 with café.\nLine 13 with café.\nLine 14 with café.\nLine 15 with café.\nLine 16 with café.\nLine 17 with café.\nLine 18 with café.\nLine 19 with café.\nLine 20 with café.\nLine 21 with café.\nLine 22 with café.\nLine 23 with café.\nLine 24 with café.\nLine 25 with café.\nLine 26 with café.\nLine 27 with café.\nLine 28 with café.\nLine 29 with café.\nLine 30 with café.\nLine 31 with café.\nLine 32 with café.\nLine 33 with café.\nLine 34 with café.\nLine 35 with café.\nLine 36 with café.\nLine 37 with café.\nLine 38 with café.\nLine 39 with café.\nLine 40 with café.\nLine 41 with café.\nLine 42 with café.\nLine 43 with café.\nLine 44 with café.\nLine 45 with café.\nLine 46 with café.\nLine 47 with café.\nLine 48 with café.\nLine 49 with café.\nLine 50 with café."
+  set discard call t_respond 3 jobval @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" body call str 1 utf8 "complete_when"
+  set discard call t_invoke 2 call str 1 utf8 "poll" 0u
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "RelAI" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "Line 1 with café.\nLine 2 with café.\nLine 3 with café.\nLine 4 with café.\nLine 5 with café.\nLine 6 with café.\nLine 7 with café.\nLine 8 with café.…"
+  set expandedid call key 2 call t_control 3 frame call str 1 utf8 "Show full answer" call str 1 utf8 "button" call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Show full answer" call str 1 utf8 "button" call str 1 utf8 "expanded" call decode 1 call str 1 utf8 "false"
+  set state call t_click 3 p state call str 1 utf8 "Show full answer"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Show less" call str 1 utf8 "button" call str 1 utf8 "id" expandedid
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Show less" call str 1 utf8 "button" call str 1 utf8 "expanded" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_find_json 3 frame call str 1 utf8 "$.value" body call str 1 utf8 "role" call str 1 utf8 "incoming"
+  set state call t_click 3 p state call str 1 utf8 "Show less"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM events WHERE kind='Final result'" call integer 1 1
+  ret true
+
+pub test_follow_up_keeps_exchange_and_unrelated_draft 0  bool do 10 p uint discard uint state uint frame uint jobval uint response uint original uint submitted uint second uint turnval uint 41
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Which command?"
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Unrelated draft"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" call str 1 utf8 "Use garden preview." call str 1 utf8 "complete_when"
+  set discard call t_invoke 2 call str 1 utf8 "poll" 0u
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set original call key 2 call key 2 call key 2 call t_control 3 frame call str 1 utf8 "Follow up" call str 1 utf8 "button" call str 1 utf8 "event" call str 1 utf8 "patch" call str 1 utf8 "follow"
+  set state call t_click 3 p state call str 1 utf8 "Follow up"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Unrelated draft"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "placeholder" call str 1 utf8 "Ask a follow-up…"
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set state call t_click 3 p state call str 1 utf8 "Follow up"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Include the port."
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set submitted call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input"
+  set discard call t_equal 2 call key 2 submitted call str 1 utf8 "follow" original
+  set discard call t_equal 2 call key 2 submitted call str 1 utf8 "text" call str 1 utf8 "Include the port."
+  set state call t_apply 2 p response
+  set second call t_next 0
+  set turnval call t_turn 1 second
+  set discard call t_equal 2 call key 2 call key 2 turnval call str 1 utf8 "delivery" call str 1 utf8 "previous_exchange" call shape 2 call str 1 utf8 "{\"user_message\":\"Which command?\",\"answer\":\"Use garden preview.\",\"answer_id\":\"$0\"}" @build append 1 1 call arr 0 original
+  set discard call t_respond 3 second @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" call str 1 utf8 "Use garden preview on port 4317." call str 1 utf8 "complete_when"
+  set discard call t_invoke 2 call str 1 utf8 "poll" 0u
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Does it reload?"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call require 2 not call same 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" original call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "revise" 0u
+  ret true
+
+pub test_graph_unicode_filters_keep_exact_paths_and_relationships 0  bool do 5 p uint discard uint state uint frame uint target uint 20
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "lib.rs" call str 1 utf8 "mod étage;\n"
+  set discard call t_write 2 call str 1 utf8 "étage.rs" call str 1 utf8 "pub fn étage() {}\n"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set state call t_click 3 p state call str 1 utf8 "Capture snapshot"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Filter paths" call str 1 utf8 "input" call str 1 utf8 "placeholder" call str 1 utf8 "Filter by path or file name…"
+  set state call t_edit 5 p state call str 1 utf8 "Filter paths" call str 1 utf8 "input" call str 1 utf8 "ÉTAGE"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Project paths" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value" call str 1 utf8 "étage.rs"
+  set state call t_click 3 p state call str 1 utf8 "Relationships"
+  set state call t_click 3 p state call str 1 utf8 "Inspect source relationships"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Filter relationships" call str 1 utf8 "input" call str 1 utf8 "placeholder" call str 1 utf8 "Filter source, target or symbol…"
+  set state call t_edit 5 p state call str 1 utf8 "Filter relationships" call str 1 utf8 "input" call str 1 utf8 "ÉTAGE"
+  set frame call t_frame 2 p state
+  set target call t_find_json 3 frame call str 1 utf8 "$.event.patch.selected" call str 1 utf8 "étage.rs"
+  set discard call t_equal 2 call key 2 target call str 1 utf8 "label" call str 1 utf8 "Open target"
+  ret true
+
+pub test_tool_unicode_search_preserves_registered_name 0  bool do 5 p uint discard uint state uint frame uint draft uint 8
+  set p call t_project 0
+  set draft call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"Étage\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "étage"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call encode 1 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" call str 1 utf8 "Étage " call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_graph_nested_snapshot_keeps_identity_after_source_edit 0  bool do 5 p uint discard uint state uint frame uint snapshotval uint 21
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "src/nested"
+  set discard call t_write 2 call str 1 utf8 "src/nested/file.txt" call str 1 utf8 "unchanged"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set state call t_click 3 p state call str 1 utf8 "Capture snapshot"
+  set snapshotval call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot"
+  set state call t_edit 5 p state call str 1 utf8 "Project paths" call str 1 utf8 "list" call str 1 utf8 "src/nested"
+  set state call t_click 3 p state call str 1 utf8 "src/nested/file.txt · file"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot" snapshotval
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "unchanged" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_write 2 call str 1 utf8 "src/nested/file.txt" call str 1 utf8 "external edit"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "unchanged" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Up one directory"
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "selected" call str 1 utf8 "src/nested"
+  set state call t_click 3 p state call str 1 utf8 "Zoom in"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Zoom 120%" call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_proposal_conflict_keeps_current_human_wording 0  bool do 9 p uint discard uint state uint frame uint sourceval uint termval uint proposal uint refval uint viewval uint 17
+  set p call t_project 0
+  set sourceval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"revision-source\",\"text\":\"Recorded evidence.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set termval call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Plan\",\"kind\":\"knowledge\",\"definition\":\"Original plan.\"}" call str 1 utf8 "project" p
+  set proposal call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"entry\":\"$0\",\"revision\":\"$1\",\"definition\":\"Proposed plan.\",\"source\":\"$2\"}" @build append 1 3 call arr 0 call key 2 termval call str 1 utf8 "id" call key 2 termval call str 1 utf8 "revision" call key 2 sourceval call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"save\",\"id\":\"$0\",\"revision\":\"$1\",\"name\":\"Plan\",\"kind\":\"knowledge\",\"definition\":\"Current plan.\"}" @build append 1 2 call arr 0 call key 2 termval call str 1 utf8 "id" call key 2 termval call str 1 utf8 "revision" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_click 3 p state call str 1 utf8 "Create or review definitions"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Proposed plan." 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Use suggested wording"
+  set discard call require 2 call contains 2 call key 2 state call str 1 utf8 "status" call str 1 utf8 "Proposal conflict" call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 call t_invoke 2 call str 1 utf8 "review_definition" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"list\"}" call str 1 utf8 "project" p 0 call str 1 utf8 "status" call str 1 utf8 "conflict"
+  set refval call nth 2 call t_invoke 2 call str 1 utf8 "suggest_terms" call put 3 call decode 1 call str 1 utf8 "{\"prefix\":\"Plan\"}" call str 1 utf8 "project" p 0
+  set viewval call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 refval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 viewval call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Current plan."
+  ret true
+
+pub test_two_questions_require_explicit_destination 0  bool do 7 p uint discard uint state uint frame uint requestval uint response uint choiceval uint 27
+  set p call t_project 0
+  set requestval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"start\",\"text\":\"Review this project\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set discard call query 2 call str 1 utf8 "INSERT INTO questions(id,request,revision,session,role,body) VALUES('scope',?,1,'session','planner','{\"question\":\"Which scope?\",\"choices\":[\"Recommended\",\"Custom\"]}'),('build',?,1,'session','planner','{\"question\":\"Which build?\",\"choices\":[\"Recommended\",\"Custom\"]}')" @build append 1 2 call arr 0 call key 2 requestval call str 1 utf8 "request" call key 2 requestval call str 1 utf8 "request"
+  set discard call query 2 call str 1 utf8 "INSERT INTO events(project,kind,payload) SELECT ?,'ASK',json_object('action',id,'request',request,'payload',json(body)) FROM questions" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Question to answer" call str 1 utf8 "select" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "The local build"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set state call t_edit 5 p state call str 1 utf8 "Question to answer" call str 1 utf8 "select" call str 1 utf8 "build"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "The local build"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "placeholder" call str 1 utf8 "Write your reply…"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "RelAI · Replying to this question" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "Which build?\n\nRecommended · Custom"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" call str 1 utf8 "build"
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "text" call str 1 utf8 "The local build"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" 0u
+  ret true
+
+pub test_question_arrival_keeps_draft_until_explicit_reply 0  bool do 7 p uint discard uint state uint frame uint requestval uint response uint chooseval uint 42
+  set p call t_project 0
+  set requestval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Please check\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Already composing"
+  set discard call query 2 call str 1 utf8 "INSERT INTO questions(id,request,revision,session,role,body) VALUES('question',?,1,'session','planner','{\"question\":\"Which folder?\",\"choices\":[\"One\",\"Two\"]}')" @build append 1 1 call arr 0 call key 2 requestval call str 1 utf8 "request"
+  set discard call query 2 call str 1 utf8 "INSERT INTO events(project,kind,payload) SELECT ?,'ASK',json_object('action',id,'request',request,'payload',json(body)) FROM questions" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" 0u
+  set state call t_click 3 p state call str 1 utf8 "Reply"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Already composing"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" call str 1 utf8 "question"
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 ""
+  set frame call t_frame 2 p state
+  set chooseval call t_control 3 frame call str 1 utf8 "Two" call str 1 utf8 "button"
+  set response call t_event 4 p state chooseval call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "selection" call str 1 utf8 "end" call integer 1 3
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Two"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Two, please"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "RelAI · Replying to this question" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "Which folder?\n\nOne · Two"
+  set response call t_event 4 p state chooseval call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "refresh" call str 1 utf8 "none"
+  set discard call query 2 call str 1 utf8 "UPDATE questions SET state='answered' WHERE id='question'" call arr 0
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Two, please"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "true"
+  ret true
+
+pub test_tool_form_labels_dispatch_exact_effect_and_transfer 0  bool do 6 p uint discard uint state uint frame uint controlval uint response uint 20
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Changes"
+  set state call t_click 3 p state call str 1 utf8 "Inspect proposal"
+  set frame call t_frame 2 p state
+  set controlval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "effect_get"
+  set state call t_edit 5 p state call str 1 utf8 "Effect ID" call str 1 utf8 "input" call str 1 utf8 "proposed-patch"
+  set response call t_event 4 p state controlval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "effect" call str 1 utf8 "proposed-patch"
+  set state call t_click 3 p state call str 1 utf8 "Install a fetched skill"
+  set frame call t_frame 2 p state
+  set controlval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "skill"
+  set state call t_edit 5 p state call str 1 utf8 "Completed fetch transfer ID" call str 1 utf8 "input" call str 1 utf8 "completed-fetch"
+  set state call t_edit 5 p state call str 1 utf8 "Package directory in the fetched tree" call str 1 utf8 "input" call str 1 utf8 "skills/example"
+  set response call t_event 4 p state controlval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "transfer" call str 1 utf8 "completed-fetch"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "path" call str 1 utf8 "skills/example"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "op" call str 1 utf8 "install_git"
+  ret true
+
+pub test_reproduction_form_dispatches_typed_case_without_authority 0  bool do 6 p uint discard uint state uint frame uint controlval uint response uint 16
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Versions"
+  set state call t_click 3 p state call str 1 utf8 "Run reproduction"
+  set frame call t_frame 2 p state
+  set controlval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "tool_reproduce_case"
+  set state call t_edit 5 p state call str 1 utf8 "Deferred candidate ID" call str 1 utf8 "input" call str 1 utf8 "candidate-id"
+  set state call t_edit 5 p state call str 1 utf8 "Test case" call str 1 utf8 "multiline" call str 1 utf8 "{\"input\":2,\"expected\":4}"
+  set response call t_event 4 p state controlval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "op" call str 1 utf8 "tool_reproduce_case"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "candidate" call str 1 utf8 "candidate-id"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "case" call decode 1 call str 1 utf8 "{\"input\":2,\"expected\":4}"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "review" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "digest" 0u
+  ret true
+
+pub test_apply_file_change_form_keeps_typed_request 0  bool do 6 p uint discard uint state uint frame uint controlval uint response uint 13
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Changes"
+  set state call t_click 3 p state call str 1 utf8 "Run file change"
+  set frame call t_frame 2 p state
+  set controlval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "apply_file_change"
+  set state call t_edit 5 p state call str 1 utf8 "Typed request" call str 1 utf8 "multiline" call str 1 utf8 "{\"operation\":\"fs.mkdir\",\"path\":\"notes\"}"
+  set response call t_event 4 p state controlval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "op" call str 1 utf8 "apply_file_change"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "operation" call str 1 utf8 "fs.mkdir"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "grant" 0u
+  ret true
+
+pub test_apply_git_change_form_keeps_typed_request 0  bool do 6 p uint discard uint state uint frame uint controlval uint response uint 13
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Changes"
+  set state call t_click 3 p state call str 1 utf8 "Run Git change"
+  set frame call t_frame 2 p state
+  set controlval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "apply_git_change"
+  set state call t_edit 5 p state call str 1 utf8 "Typed request" call str 1 utf8 "multiline" call str 1 utf8 "{\"operation\":\"git.stage\",\"files\":[]}"
+  set response call t_event 4 p state controlval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "op" call str 1 utf8 "apply_git_change"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "operation" call str 1 utf8 "git.stage"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "grant" 0u
+  ret true
+
+pub test_tool_search_truncation_and_extended_input_contract 0  bool do 6 p uint discard uint state uint frame uint rowsval uint response uint 17
+  set p call t_project 0
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<109) INSERT INTO tools(version,project,name,source,export,contract,runtime) SELECT 'tool-'||i,?,'Example '||i,'','run','integer.increment','fixture' FROM n" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Showing the first 128 matches. Narrow the search to find more." call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 128 call str 1 utf8 "checked test assertion failed"
+  set rowsval call t_tool 3 p call str 1 utf8 "tool.find" call decode 1 call str 1 utf8 "{\"query\":\"\"}"
+  set discard call t_equal 2 call key 2 call nth 2 rowsval 0 call str 1 utf8 "has_more" call decode 1 call str 1 utf8 "true"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "code.references"
+  set frame call t_frame 2 p state
+  set rowsval call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call shape 2 call str 1 utf8 "{\"value\":\"$0\"}" @build append 1 1 call arr 0 call key 2 call nth 2 rowsval 0 call str 1 utf8 "value"
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "Selected tool input contract" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "exact symbol name" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_dictionary_search_and_panels_keep_navigation_state 0  bool do 4 p uint discard uint state uint frame uint 23
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Green tea\",\"kind\":\"knowledge\",\"definition\":\"Unoxidized leaf.\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Black tea\",\"kind\":\"knowledge\",\"definition\":\"Oxidized leaf.\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_edit 5 p state call str 1 utf8 "Search terms" call str 1 utf8 "input" call str 1 utf8 "Green tea"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Terms" call str 1 utf8 "list" call str 1 utf8 "choices" 1 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Open definition"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 state call str 1 utf8 "definition" call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Unoxidized leaf."
+  set state call t_click 3 p state call str 1 utf8 "Close definition"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Search terms" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "Green tea"
+  set state call t_click 3 p state call str 1 utf8 "Skills"
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Automation"
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Skills" call str 1 utf8 "button" call str 1 utf8 "selected" call decode 1 call str 1 utf8 "true"
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Automation" call str 1 utf8 "button" call str 1 utf8 "selected" call decode 1 call str 1 utf8 "true"
+  ret true
+
+pub test_proposal_selection_decides_only_selected_wording 0  bool do 8 p uint discard uint state uint frame uint sourceval uint first uint second uint response uint 18
+  set p call t_project 0
+  set sourceval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"proposal-evidence\",\"text\":\"Two terms for review.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set first call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"name\":\"First\",\"definition\":\"Original wording\",\"source\":\"$0\"}" @build append 1 1 call arr 0 call key 2 sourceval call str 1 utf8 "id"
+  set second call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"name\":\"Second\",\"definition\":\"Selected wording\",\"source\":\"$0\"}" @build append 1 1 call arr 0 call key 2 sourceval call str 1 utf8 "id"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_click 3 p state call str 1 utf8 "Create or review definitions"
+  set state call t_edit 5 p state call str 1 utf8 "Pending proposals" call str 1 utf8 "list" second
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Selected wording" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 call key 2 call t_control 3 frame call str 1 utf8 "Use suggested wording" call str 1 utf8 "button" call str 1 utf8 "event" call str 1 utf8 "spec" call str 1 utf8 "fixed" call str 1 utf8 "proposal" second
+  set state call t_click 3 p state call str 1 utf8 "Use suggested wording"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Pending proposals" call str 1 utf8 "list" call str 1 utf8 "choices" 1 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Pending proposals" call str 1 utf8 "list" call str 1 utf8 "value" first
+  set state call t_click 3 p state call str 1 utf8 "Dismiss suggestion"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM proposals WHERE status='pending'" call integer 1 0
+  ret true
+
+pub test_pending_proposal_paging_reaches_last_without_deciding 0  bool do 10 p uint discard uint state uint frame uint sourceval uint lastval uint rowsval uint nameval uint wordval uint i uint 29
+  set p call t_project 0
+  set sourceval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"many-proposals\",\"text\":\"Draft dictionary evidence.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set rowsval call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<130) SELECT 'Term '||i AS name,'Wording '||i AS wording FROM n" call arr 0
+  set i call integer 1 0
+  while lt call number 1 i call size 1 rowsval 4
+    set nameval call key 2 call nth 2 rowsval call number 1 i call str 1 utf8 "name"
+    set wordval call key 2 call nth 2 rowsval call number 1 i call str 1 utf8 "wording"
+    set lastval call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"name\":\"$0\",\"definition\":\"$1\",\"source\":\"$2\"}" @build append 1 3 call arr 0 nameval wordval call key 2 sourceval call str 1 utf8 "id"
+    set i call integer 1 add call number 1 i 1
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_click 3 p state call str 1 utf8 "Create or review definitions"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set state call t_click 3 p state call str 1 utf8 "More proposals"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Pending proposals" call str 1 utf8 "list" call str 1 utf8 "choices" 10 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Pending proposals" call str 1 utf8 "list" call str 1 utf8 "choices" 9 call str 1 utf8 "value" lastval
+  set state call t_edit 5 p state call str 1 utf8 "Pending proposals" call str 1 utf8 "list" lastval
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Wording 130" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Previous proposals"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Pending proposals" call str 1 utf8 "list" call str 1 utf8 "choices" 12 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM proposals WHERE status='pending'" call integer 1 130
+  ret true
+
+pub test_activity_pages_keep_stable_anchor_and_question_attention 0  bool do 8 p uint discard uint state uint frame uint choicesval uint older uint jobval uint pending uint 40
+  set p call t_project 0
+  set discard call query 2 call str 1 utf8 "DELETE FROM events WHERE project=?" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<199) INSERT INTO events(project,kind,payload) SELECT ?,'Recorded',json_object('text','event '||i) FROM n" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "DELETE FROM event_times WHERE cursor=(SELECT min(cursor) FROM events WHERE project=?)" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Activity"
+  set frame call t_frame 2 p state
+  set choicesval call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set discard call require 2 eq call size 1 choicesval 100 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call key 2 call nth 2 choicesval 0 call str 1 utf8 "label" call str 1 utf8 "UTC" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call key 2 call nth 2 choicesval 0 call str 1 utf8 "label" call str 1 utf8 "event 199" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Older activity"
+  set frame call t_frame 2 p state
+  set older call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set discard call require 2 eq call size 1 older 100 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call lower 1 call key 2 call nth 2 older 99 call str 1 utf8 "label" call str 1 utf8 "unknown" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call key 2 call nth 2 older 99 call str 1 utf8 "label" call str 1 utf8 "event 0" call str 1 utf8 "checked test assertion failed"
+  set discard call query 2 call str 1 utf8 "INSERT INTO events(project,kind,payload) VALUES(?,'Recorded','{}')" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" older
+  set state call t_click 3 p state call str 1 utf8 "Return to latest activity"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value" call key 2 call nth 2 choicesval 0 call str 1 utf8 "value" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"current-question\",\"text\":\"Choose.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose a layout.\",\"question\":\"Which layout?\",\"work\":\"Choose a layout\",\"choices\":[\"List\",\"Grid\"]}]" call str 1 utf8 "wait_for"
+  set state call t_click 3 p state call str 1 utf8 "Activity"
+  set state call t_click 3 p state call str 1 utf8 "Needs attention"
+  set frame call t_frame 2 p state
+  set pending call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set discard call require 2 eq call size 1 pending 1 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call key 2 call nth 2 pending 0 call str 1 utf8 "label" call str 1 utf8 "Which layout?" call str 1 utf8 "checked test assertion failed"
+  set discard call query 2 call str 1 utf8 "UPDATE questions SET state='answered' WHERE request IN (SELECT id FROM requests WHERE project=?)" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "activity/empty" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Timeline"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call encode 1 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" call encode 1 call key 2 call nth 2 pending 0 call str 1 utf8 "value" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_activity_steps_newer_without_losing_anchored_head 0  bool do 6 p uint discard uint state uint frame uint first uint second uint 22
+  set p call t_project 0
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<249) INSERT INTO events(project,kind,payload) SELECT ?,'Recorded',json_object('text','event '||i) FROM n" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Activity"
+  set frame call t_frame 2 p state
+  set first call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set state call t_click 3 p state call str 1 utf8 "Older activity"
+  set frame call t_frame 2 p state
+  set second call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set state call t_click 3 p state call str 1 utf8 "Older activity"
+  set discard call query 2 call str 1 utf8 "INSERT INTO events(project,kind,payload) VALUES(?,'Arrival','{}')" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set state call t_click 3 p state call str 1 utf8 "Newer activity"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" second
+  set state call t_click 3 p state call str 1 utf8 "Newer activity"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" first
+  set state call t_click 3 p state call str 1 utf8 "Return to latest activity"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call nth 2 first 0 call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_activity_identifies_file_read_and_retains_record 0  bool do 5 p uint discard uint state uint frame uint cursorval uint 16
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "notes.txt" call str 1 utf8 "Check the project"
+  set discard call t_tool 3 p call str 1 utf8 "fs.read" call decode 1 call str 1 utf8 "{\"path\":\"notes.txt\"}"
+  set cursorval call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT CAST(cursor AS TEXT) AS cursor FROM events WHERE kind='Tool receipt' ORDER BY cursor DESC LIMIT 1" call arr 0 0 call str 1 utf8 "cursor"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Activity"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call encode 1 call key 2 call t_control 3 frame call str 1 utf8 "Events" call str 1 utf8 "list" call str 1 utf8 "choices" call str 1 utf8 "Tool receipt · fs.read · notes.txt" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Events" call str 1 utf8 "list" cursorval
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "fs.read · notes.txt" call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call key 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "activity/time" call str 1 utf8 "value" call str 1 utf8 " UTC" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Event record"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "Event details" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "output_digest" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_chat_pages_keep_messages_across_internal_traffic 0  bool do 7 p uint discard uint state uint frame uint pageval uint first uint newval uint 40
+  set p call t_project 0
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<28) INSERT INTO requests(id,project,state,intent) SELECT 'request-'||i,?,'completed','Message '||i FROM n" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<28) INSERT INTO events(project,kind,payload) SELECT ?,'Submission',json_object('request','request-'||i,'submission','request-'||i,'text','Message '||i) FROM n" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<150) INSERT INTO events(project,kind,payload) SELECT ?,'Internal trace',json_object('sequence',i) FROM n" @build append 1 1 call arr 0 p
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "follow_tail" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "composer" call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call str 1 utf8 "area" call str 1 utf8 "composer"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call str 1 utf8 "area" call str 1 utf8 "composer"
+  set pageval call t_transcript 1 frame
+  set discard call require 2 eq call size 1 pageval 24 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 pageval 0 call str 1 utf8 "control" call str 1 utf8 "value" call str 1 utf8 "Message 5"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 pageval 23 call str 1 utf8 "control" call str 1 utf8 "value" call str 1 utf8 "Message 28"
+  set discard call require 2 not call contains 2 call encode 1 frame call str 1 utf8 "Internal trace" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Unsent draft"
+  set state call t_click 3 p state call str 1 utf8 "Earlier messages"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "follow_tail" call decode 1 call str 1 utf8 "false"
+  set first call t_transcript 1 frame
+  set discard call require 2 eq call size 1 first 5 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 first 0 call str 1 utf8 "control" call str 1 utf8 "value" call str 1 utf8 "Message 0"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"new\",\"text\":\"A new message\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call t_transcript 1 frame first
+  set state call t_click 3 p state call str 1 utf8 "Newer messages"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call t_transcript 1 frame pageval
+  set state call t_click 3 p state call str 1 utf8 "Jump to latest"
+  set frame call t_frame 2 p state
+  set newval call t_transcript 1 frame
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 newval sub call size 1 newval 1 call str 1 utf8 "control" call str 1 utf8 "value" call str 1 utf8 "A new message"
+  set state call t_click 3 p state call str 1 utf8 "Activity"
+  set state call t_click 3 p state call str 1 utf8 "Needs attention"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "activity/empty" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Unsent draft"
+  ret true
+
+pub test_unicode_term_search_and_completion_0 0  bool do 6 p uint discard uint state uint frame uint termval uint response uint 15
+  set p call t_project 0
+  set termval call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Straße\",\"kind\":\"knowledge\",\"definition\":\"Straße\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_edit 5 p state call str 1 utf8 "Search terms" call str 1 utf8 "input" call str 1 utf8 "STRASSE"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Terms" call str 1 utf8 "list" call str 1 utf8 "choices" 1 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  set state call t_cursor 4 p state call str 1 utf8 "STRASSE" call integer 1 7
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_find_json 3 frame call str 1 utf8 "$.event.hit.name" call str 1 utf8 "Straße" call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Straße" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_unicode_term_search_and_completion_1 0  bool do 6 p uint discard uint state uint frame uint termval uint response uint 15
+  set p call t_project 0
+  set termval call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Café\",\"kind\":\"knowledge\",\"definition\":\"Café\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_edit 5 p state call str 1 utf8 "Search terms" call str 1 utf8 "input" call str 1 utf8 "CAFÉ"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Terms" call str 1 utf8 "list" call str 1 utf8 "choices" 1 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  set state call t_cursor 4 p state call str 1 utf8 "CAFÉ" call integer 1 5
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_find_json 3 frame call str 1 utf8 "$.event.hit.name" call str 1 utf8 "Café" call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Café" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_incompatible_pdf_retains_draft_and_exact_replay 0  bool do 9 p uint discard uint state uint frame uint effectval uint captureval uint response uint argumentsval uint receipt uint 18
+  set p call t_project 0
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Attach files" call str 1 utf8 "button" call obj 0
+  set captureval call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界.pdf\",\"mime\":\"application/pdf\",\"base64\":\"JVBERi0xLjQK\"}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 captureval call str 1 utf8 "display_name" call str 1 utf8 "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界.pdf"
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":\"$3\"}" @build append 1 4 call arr 0 state p call key 2 effectval call str 1 utf8 "after" captureval
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set argumentsval call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input"
+  set discard call require 2 call contains 2 call t_error 2 call str 1 utf8 "submit" argumentsval call str 1 utf8 "does not support PDF attachments" call str 1 utf8 "checked test assertion failed"
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"anthropic\",\"model\":\"test\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set receipt call t_invoke 2 call str 1 utf8 "submit" argumentsval
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"qwen\",\"model\":\"test\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "submit" argumentsval call str 1 utf8 "id" call key 2 receipt call str 1 utf8 "id"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "submit" call put 3 argumentsval call str 1 utf8 "key" call str 1 utf8 "separate-pdf-message" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_completion_right_to_left_keeps_utf8_marker_order 0  bool do 5 p uint discard uint state uint frame uint response uint 18
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Café\",\"kind\":\"knowledge\",\"definition\":\"Café\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Thé\",\"kind\":\"knowledge\",\"definition\":\"Thé\"}" call str 1 utf8 "project" p
+  set state call t_cursor 4 p call obj 0 call str 1 utf8 "Caf" call integer 1 3
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_find_json 3 frame call str 1 utf8 "$.event.hit.name" call str 1 utf8 "Café" call obj 0
+  set state call t_apply 2 p response
+  set state call t_cursor 4 p state call str 1 utf8 "Th Café" call integer 1 2
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_find_json 3 frame call str 1 utf8 "$.event.hit.name" call str 1 utf8 "Thé" call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "text" call str 1 utf8 "Thé Café"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "markers" 0 call str 1 utf8 "start" call integer 1 0
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "markers" 1 call str 1 utf8 "start" call integer 1 5
+  set state call t_apply 2 p response
+  ret true
+
+pub test_unicode_completion_keeps_byte_spans_and_definition_history 0  bool do 14 p uint discard uint state uint frame uint tea uint cafe uint scopeval uint composer uint response uint completion uint definition uint nested uint firstsave uint marker uint 87
+  set p call t_project 0
+  set tea call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Thé\",\"kind\":\"knowledge\",\"definition\":\"A warm drink.\"}" call str 1 utf8 "project" p
+  set cafe call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Café\",\"kind\":\"knowledge\",\"definition\":\"Use Thé.\"}" call str 1 utf8 "project" p
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set composer call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline"
+  set scopeval call key 2 call key 2 composer call str 1 utf8 "event" call str 1 utf8 "scope"
+  set state call t_cursor 4 p state call str 1 utf8 "🙂 Caf" call integer 1 6
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "definition" 0u
+  set frame call t_frame 2 p state
+  set completion call t_find_json 3 frame call str 1 utf8 "$.event.hit.id" call key 2 cafe call str 1 utf8 "id"
+  set response call t_event 4 p state completion call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "focus" call key 2 composer call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "selection" call shape 2 call str 1 utf8 "{\"id\":\"$0\",\"start\":10,\"end\":10}" @build append 1 1 call arr 0 call key 2 composer call str 1 utf8 "id"
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "🙂 Café"
+  set marker call nth 2 call key 2 call key 2 call key 2 state call str 1 utf8 "drafts" scopeval call str 1 utf8 "$markers" 0
+  set discard call t_equal 2 call key 2 marker call str 1 utf8 "start" call integer 1 5
+  set discard call t_equal 2 call key 2 marker call str 1 utf8 "end" call integer 1 10
+  set state call t_cursor 4 p state call str 1 utf8 "Préfixe 🙂 Café!" call integer 1 16
+  set discard call require 2 eq call size 1 call key 2 call key 2 call key 2 state call str 1 utf8 "drafts" scopeval call str 1 utf8 "$markers" 0 call str 1 utf8 "checked test assertion failed"
+  set state call t_cursor 4 p state call str 1 utf8 "🙂 Caf" call integer 1 6
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_find_json 3 frame call str 1 utf8 "$.event.hit.id" call key 2 cafe call str 1 utf8 "id" call obj 0
+  set state call t_apply 2 p response
+  set state call t_cursor 4 p state call str 1 utf8 "Préfixe 🙂 Café" call integer 1 15
+  set marker call nth 2 call key 2 call key 2 call key 2 state call str 1 utf8 "drafts" scopeval call str 1 utf8 "$markers" 0
+  set discard call t_equal 2 call key 2 marker call str 1 utf8 "start" call integer 1 14
+  set discard call t_equal 2 call key 2 marker call str 1 utf8 "end" call integer 1 19
+  set discard call t_equal 2 call key 2 call key 2 marker call str 1 utf8 "ref" call str 1 utf8 "id" call key 2 cafe call str 1 utf8 "id"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "text" call str 1 utf8 "Préfixe 🙂 Café"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "markers" 0 call str 1 utf8 "ref" call str 1 utf8 "revision" call integer 1 1
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "definition" 0u
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Unsent Relay draft"
+  set state call t_click 3 p state call str 1 utf8 "Definitions (1)"
+  set frame call t_frame 2 p state
+  set definition call t_find_json 3 frame call str 1 utf8 "$.event.ref.id" call key 2 cafe call str 1 utf8 "id"
+  set response call t_event 4 p state definition call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Café" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call size 1 call key 2 state call str 1 utf8 "termStack" 1 call str 1 utf8 "checked test assertion failed"
+  set firstsave call key 2 call t_control 3 frame call str 1 utf8 "Save revision" call str 1 utf8 "button" call str 1 utf8 "id"
+  set state call t_edit 5 p state call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "Revised café definition."
+  set frame call t_frame 2 p state
+  set nested call t_find_json 3 frame call str 1 utf8 "$.event.ref.id" call key 2 tea call str 1 utf8 "id"
+  set response call t_event 4 p state nested call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call key 2 call t_control 3 frame call str 1 utf8 "Save revision" call str 1 utf8 "button" call str 1 utf8 "id" firstsave call str 1 utf8 "checked test assertion failed"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "A warm drink."
+  set state call t_edit 5 p state call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 ""
+  set state call t_click 3 p state call str 1 utf8 "Back"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Revised café definition."
+  set state call t_click 3 p state call str 1 utf8 "Save revision"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 state call str 1 utf8 "definition" call str 1 utf8 "entry" call str 1 utf8 "revision" call integer 1 2
+  set discard call t_equal 2 call key 2 call key 2 call key 2 state call str 1 utf8 "definition" call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Revised café definition."
+  set state call t_click 3 p state call str 1 utf8 "Close definition"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "definition" 0u
+  set discard call require 2 eq call size 1 call key 2 state call str 1 utf8 "termStack" 0 call str 1 utf8 "checked test assertion failed"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Unsent Relay draft"
+  set response call t_event 4 p state definition call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Use Thé."
+  set response call t_event 4 p state nested call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 ""
+  set state call t_click 3 p state call str 1 utf8 "Back"
+  set state call t_edit 5 p state call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "Edit against old revision."
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Save revision" call str 1 utf8 "button" call obj 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "dictionary" call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Close definition"
+  set response call t_event 4 p state definition call obj 0
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Edit owner definition" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Edit against old revision."
+  ret true
+
+pub test_retained_snapshot_pages_keep_first_visit_comparison 0  bool do 9 p uint discard uint state uint frame uint idsval uint captureval uint i uint old uint latest uint 31
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "note.txt" call str 1 utf8 "captured"
+  set idsval call arr 0
+  set i call integer 1 0
+  while lt call number 1 i 66 3
+    set captureval call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p
+    set idsval call append 2 idsval call key 2 captureval call str 1 utf8 "snapshot"
+    set i call integer 1 add call number 1 i 1
+  set old call nth 2 idsval 2
+  set latest call nth 2 idsval 65
+  set state call shape 2 call str 1 utf8 "{\"nav\":{\"project\":\"$0\",\"view\":\"graph\",\"selected\":\"note.txt\"},\"panes\":{},\"before\":null}" @build append 1 1 call arr 0 p
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Snapshot" call str 1 utf8 "select" call str 1 utf8 "choices" 64 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relationships"
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot" 0u
+  set state call t_edit 5 p state call str 1 utf8 "Compare with snapshot" call str 1 utf8 "select" old
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot" latest
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "comparisonSnapshot" old
+  set state call t_click 3 p state call str 1 utf8 "Older snapshots"
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "selected" call str 1 utf8 "note.txt"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Compare with snapshot" call str 1 utf8 "select" call str 1 utf8 "value" old
+  set state call t_click 3 p state call str 1 utf8 "Files"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Snapshot" call str 1 utf8 "select" call str 1 utf8 "choices" 4 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Newer snapshots"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Snapshot" call str 1 utf8 "select" call str 1 utf8 "choices" 64 call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Older snapshots"
+  set state call t_click 3 p state call str 1 utf8 "Capture snapshot"
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshotCursor" 0u
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshotDirection" 0u
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "comparisonSnapshot" 0u
+  ret true
+
+pub test_graph_pause_zoom_comparison_reads_retained_bytes 0  bool do 8 p uint discard uint state uint frame uint old uint current uint response uint target uint 63
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "note.md" call str 1 utf8 "Original café."
+  set discard call t_write 2 call str 1 utf8 "other.txt" call str 1 utf8 "Other file."
+  set discard call t_write 2 call str 1 utf8 "lib.rs" call str 1 utf8 "mod helper;\n"
+  set discard call t_write 2 call str 1 utf8 "helper.rs" call str 1 utf8 "pub fn helper() {}\n"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set state call t_click 3 p state call str 1 utf8 "Capture snapshot"
+  set old call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot"
+  set state call t_edit 5 p state call str 1 utf8 "Filter paths" call str 1 utf8 "input" call str 1 utf8 "not-a-captured-path"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "graph/no-paths" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Filter paths" call str 1 utf8 "input" call str 1 utf8 "NOTE"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Project paths" call str 1 utf8 "list" call str 1 utf8 "choices" call decode 1 call str 1 utf8 "[{\"label\":\"note.md\",\"value\":\"note.md\"}]"
+  set state call t_click 3 p state call str 1 utf8 "Pause graph"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "paused" call decode 1 call str 1 utf8 "true"
+  set response call t_invoke 2 call str 1 utf8 "desktop_event" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"event\":{\"action\":\"refresh\"},\"input\":{}}" @build append 1 2 call arr 0 state p
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "refresh" call str 1 utf8 "none"
+  set state call t_click 3 p state call str 1 utf8 "Zoom in"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Project paths" call str 1 utf8 "list" call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "1.2"
+  set state call t_click 3 p state call str 1 utf8 "Zoom out"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "1.0"
+  set state call put 3 state call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "3.0"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Zoom in" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Zoom 300%" call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set state call put 3 state call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "0.5"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Zoom out" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set state call t_click 3 p state call str 1 utf8 "Reset zoom"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "1.0"
+  set state call t_click 3 p state call str 1 utf8 "Resume graph"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "paused" call decode 1 call str 1 utf8 "false"
+  set discard call t_write 2 call str 1 utf8 "note.md" call str 1 utf8 "Changed café."
+  set state call t_click 3 p state call str 1 utf8 "Capture snapshot"
+  set current call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot"
+  set discard call require 2 not call same 2 old current call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relationships"
+  set state call t_click 3 p state call str 1 utf8 "Inspect source relationships"
+  set state call t_edit 5 p state call str 1 utf8 "Filter relationships" call str 1 utf8 "input" call str 1 utf8 ""
+  set frame call t_frame 2 p state
+  set target call t_find_json 3 frame call str 1 utf8 "$.event.patch.selected" call str 1 utf8 "helper.rs"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 target call str 1 utf8 "event" call str 1 utf8 "patch" call str 1 utf8 "pane" call str 1 utf8 "Files"
+  set response call t_event 4 p state target call obj 0
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "selected" call str 1 utf8 "helper.rs"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "pub fn helper() {}\n" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Relationships"
+  set state call t_edit 5 p state call str 1 utf8 "Compare with snapshot" call str 1 utf8 "select" old
+  set discard call t_remove 1 call str 1 utf8 "note.md"
+  set state call t_click 3 p state call str 1 utf8 "Open previous note.md"
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "snapshot" old
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Original café." 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Snapshot" call str 1 utf8 "select" current
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Changed café." 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "zoom" call decode 1 call str 1 utf8 "1.0"
+  ret true
+
+pub test_tools_fold_keeps_typed_json_and_exact_promotion 0  bool do 9 p uint discard uint state uint frame uint choicesval uint response uint runval uint testval uint promote uint 38
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "project.info"
+  set frame call t_frame 2 p state
+  set choicesval call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set state call t_edit 5 p state call str 1 utf8 "Matching tools" call str 1 utf8 "list" call key 2 call nth 2 choicesval 0 call str 1 utf8 "value"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Tool ID" call str 1 utf8 "input" call str 1 utf8 "value" call str 1 utf8 "project.info"
+  set frame call t_frame 2 p state
+  set runval call t_control 3 frame call str 1 utf8 "Run tool" call str 1 utf8 "button"
+  set state call t_edit 5 p state call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "{broken"
+  set state call t_click 3 p state call str 1 utf8 "Run a tool"
+  set state call t_click 3 p state call str 1 utf8 "Run a tool"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "{broken"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "desktop_event" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"event\":\"$2\",\"input\":{}}" @build append 1 3 call arr 0 state p call key 2 runval call str 1 utf8 "event" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Versions"
+  set state call t_click 3 p state call str 1 utf8 "Test a draft"
+  set frame call t_frame 2 p state
+  set testval call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "tool_test"
+  set state call t_edit 5 p state call str 1 utf8 "Version digest" call str 1 utf8 "input" call str 1 utf8 "literal"
+  set state call t_edit 5 p state call str 1 utf8 "Test case" call str 1 utf8 "multiline" call str 1 utf8 "{\"nested\":{\"flag\":true},\"count\":2}"
+  set response call t_event 4 p state testval call obj 0
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "op" call str 1 utf8 "tool_test"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "case" call str 1 utf8 "nested" call decode 1 call str 1 utf8 "{\"flag\":true}"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "case" call str 1 utf8 "count" call integer 1 2
+  set state call t_click 3 p state call str 1 utf8 "Promote a version"
+  set frame call t_frame 2 p state
+  set promote call t_find_json 3 frame call str 1 utf8 "$.event.spec.op" call str 1 utf8 "tool_promote"
+  set state call t_edit 5 p state call str 1 utf8 "Tool name" call str 1 utf8 "input" call str 1 utf8 "increment"
+  set state call t_edit 5 p state call str 1 utf8 "Version digest to promote" call str 1 utf8 "input" call str 1 utf8 "version-2"
+  set state call t_edit 5 p state call str 1 utf8 "Expected current default digest (optional)" call str 1 utf8 "input" call str 1 utf8 "version-1"
+  set response call t_event 4 p state promote call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "tool" call str 1 utf8 "increment"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "version" call str 1 utf8 "version-2"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "expected" call str 1 utf8 "version-1"
+  ret true
+
+pub test_knowledge_scene_selection_and_human_amendment 0  bool do 7 p uint discard uint state uint frame uint scene uint rowsval uint nodeid uint 31
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "spec.md" call str 1 utf8 "# Entry requirement\nCall sample_value.\n"
+  set discard call t_write 2 call str 1 utf8 "src.rs" call str 1 utf8 "pub fn sample_value() -> u32 { 3 }\n"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set state call t_click 3 p state call str 1 utf8 "Knowledge"
+  set state call t_click 3 p state call str 1 utf8 "Refresh source index"
+  set frame call t_frame 2 p state
+  set scene call key 2 call t_control 3 frame call str 1 utf8 "Knowledge graph" call str 1 utf8 "graph3d" call str 1 utf8 "value"
+  set rowsval call query 2 call str 1 utf8 "SELECT value->>'$.id' AS id FROM json_each(?,'$.nodes') WHERE value->>'$.label'='sample_value'" @build append 1 1 call arr 0 scene
+  set nodeid call key 2 call nth 2 rowsval 0 call str 1 utf8 "id"
+  set discard call require 2 not call same 2 nodeid 0u call str 1 utf8 "checked test assertion failed"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?,'$.edges') WHERE value->>'$.kind'='implements'" @build append 1 1 call arr 0 scene
+  set discard call require 2 lt 0 call size 1 rowsval call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Knowledge graph" call str 1 utf8 "graph3d" nodeid
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Browse nodes" call str 1 utf8 "list" call str 1 utf8 "value" nodeid
+  set state call t_click 3 p state call str 1 utf8 "Verify node"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "knowledge/trust" call str 1 utf8 "label" call str 1 utf8 "Trust 20" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Node content" call str 1 utf8 "multiline" call str 1 utf8 "The sample value is three."
+  set state call t_click 3 p state call str 1 utf8 "Save node content"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Node content" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "The sample value is three."
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "knowledge/trust" call str 1 utf8 "label" call str 1 utf8 "Human amendment recorded" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Clear selection"
+  set state call t_edit 5 p state call str 1 utf8 "Search knowledge, code and specifications" call str 1 utf8 "input" call str 1 utf8 "nonexistent_name"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call key 2 call t_control 3 frame call str 1 utf8 "Knowledge graph" call str 1 utf8 "graph3d" call str 1 utf8 "value" call str 1 utf8 "nodes" 0 call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_unavailable_project_keeps_identity_history_and_draft 0  bool do 9 p uint discard uint state uint frame uint draftsval uint pathval uint viewval uint retryval uint response uint 29
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "saved-project"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "saved-project"
+  set p call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"history\",\"text\":\"Retained history\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Unsent draft"
+  set draftsval call key 2 state call str 1 utf8 "drafts"
+  set discard call t_move 2 call str 1 utf8 "saved-project" call str 1 utf8 "moved-project"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Saved project folder unavailable" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "drafts" draftsval
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Retained history" 0u call str 1 utf8 "checked test assertion failed"
+  set retryval call t_control 3 frame call str 1 utf8 "Retry" call str 1 utf8 "button"
+  set discard call t_move 2 call str 1 utf8 "moved-project" call str 1 utf8 "saved-project"
+  set response call t_event 4 p state retryval call obj 0
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "drafts" draftsval
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Unsent draft"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Saved project folder unavailable" call str 1 utf8 "checked test assertion failed"
+  set discard call t_move 2 call str 1 utf8 "saved-project" call str 1 utf8 "moved-project"
+  set discard call t_restart 0
+  set viewval call t_invoke 2 call str 1 utf8 "dashboard" 0u
+  set discard call t_equal 2 call key 2 viewval call str 1 utf8 "project" p
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Saved project folder unavailable" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_project_picker_back_keeps_addressed_question_draft 0  bool do 10 p uint discard uint state uint frame uint jobval uint navval uint draftsval uint response uint focusval uint effectval uint 37
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"opening-question\",\"text\":\"Choose.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose the style.\",\"question\":\"Which style?\",\"work\":\"Plan the interface\",\"choices\":[\"Buttons.\",\"Links.\"]}]" call str 1 utf8 "wait_for"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Buttons."
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Buttons. Keep this draft 🙂"
+  set navval call key 2 state call str 1 utf8 "nav"
+  set draftsval call key 2 state call str 1 utf8 "drafts"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "welcome"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "openReturn" navval
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Back" call str 1 utf8 "button" call str 1 utf8 "role" call str 1 utf8 "quiet"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "default" call key 2 call t_control 3 frame call str 1 utf8 "Choose folder…" call str 1 utf8 "button" call str 1 utf8 "id"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Back" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "platform" 0u
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set focusval call key 2 response call str 1 utf8 "focus"
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "nav" navval
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "drafts" draftsval
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Buttons. Keep this draft 🙂"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 focusval call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "id"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Choose folder…" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 effectval call str 1 utf8 "platform" call str 1 utf8 "folder"
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":{\"path\":null}}" @build append 1 3 call arr 0 state p call key 2 effectval call str 1 utf8 "after"
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "nav" navval
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "drafts" draftsval
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "conversation"
+  ret true
+
+pub test_manual_project_failure_preserves_previous_model_pane 0  bool do 9 p uint discard uint state uint frame uint navval uint panesval uint missing uint response uint effectval uint 32
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Keep the first project draft."
+  set state call t_click 3 p state call str 1 utf8 "Models"
+  set state call t_click 3 p state call str 1 utf8 "Edit assignment"
+  set navval call key 2 state call str 1 utf8 "nav"
+  set panesval call key 2 state call str 1 utf8 "panes"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set state call t_click 3 p state call str 1 utf8 "Enter folder path"
+  set missing call pathjoin 2 host test_root uint 0 call str 1 utf8 "missing-project"
+  set state call t_edit 5 p state call str 1 utf8 "Existing project folder" call str 1 utf8 "input" missing
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Open project" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "op" call str 1 utf8 "open_project"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "open_project" call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" 0u call str 1 utf8 "checked test assertion failed"
+  set state call key 2 response call str 1 utf8 "state"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Existing project folder" call str 1 utf8 "input" call str 1 utf8 "value" missing
+  set state call t_click 3 p state call str 1 utf8 "Back"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "nav" navval
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "panes" panesval
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Model ID" call str 1 utf8 "input" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Choose folder…" call str 1 utf8 "button" call obj 0
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":{\"path\":null}}" @build append 1 3 call arr 0 state p call key 2 effectval call str 1 utf8 "after"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "focus" 0u
+  set state call t_apply 2 p response
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "nav" navval
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "panes" panesval
+  ret true
+
+pub test_first_run_picker_cancel_keeps_manual_path 0  bool do 7 p uint discard uint state uint frame uint draftsval uint effectval uint response uint 26
+  set p 0u
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "welcome"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "theme" call str 1 utf8 "dark"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "touch_targets" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "gamepad" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Open a project" call str 1 utf8 "heading" call str 1 utf8 "role" call str 1 utf8 "title"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Back" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Enter folder path"
+  set state call t_edit 5 p state call str 1 utf8 "Existing project folder" call str 1 utf8 "input" host test_root uint 0
+  set draftsval call key 2 state call str 1 utf8 "drafts"
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Choose folder…" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 effectval call str 1 utf8 "platform" call str 1 utf8 "folder"
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"after\":\"$1\",\"result\":{\"path\":null}}" @build append 1 2 call arr 0 state call key 2 effectval call str 1 utf8 "after"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "request" 0u
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "welcome"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "drafts" draftsval
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Back" call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "conversation"
+  ret true
+
+pub test_many_project_tabs_keep_each_draft_and_tool_pane 0  bool do 10 p uint discard uint state uint frame uint firstpid uint lastpid uint rowsval uint nameval uint pathval uint i uint 29
+  set p call t_project 0
+  set firstpid p
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Draft one."
+  set rowsval call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<7) SELECT 'project-'||i AS name FROM n" call arr 0
+  set i call integer 1 0
+  while lt call number 1 i 7 5
+    set nameval call key 2 call nth 2 rowsval call number 1 i call str 1 utf8 "name"
+    set discard call t_mkdir 1 nameval
+    set pathval call pathjoin 2 host test_root uint 0 nameval
+    set lastpid call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+    set i call integer 1 add call number 1 i 1
+  set p lastpid
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set state call t_click 3 p state call str 1 utf8 "Move tabs to top"
+  set state call t_click 3 p state call str 1 utf8 "Move tabs to left"
+  set state call t_edit 5 p state call str 1 utf8 "Active project" call str 1 utf8 "select" firstpid
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Active project" call str 1 utf8 "select" call str 1 utf8 "choices" 8 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Active project" call str 1 utf8 "select" call str 1 utf8 "side" call decode 1 call str 1 utf8 "true"
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Versions"
+  set state call t_edit 5 p state call str 1 utf8 "Active project" call str 1 utf8 "select" lastpid
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Draft eight."
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Library" call str 1 utf8 "button" call str 1 utf8 "selected" call decode 1 call str 1 utf8 "true"
+  set state call t_edit 5 p state call str 1 utf8 "Active project" call str 1 utf8 "select" firstpid
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Draft one."
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Versions" call str 1 utf8 "button" call str 1 utf8 "selected" call decode 1 call str 1 utf8 "true"
+  ret true
+
+pub test_selected_project_persists_after_other_last_message 0  bool do 8 p uint discard uint state uint frame uint firstpid uint secondpid uint pathval uint viewval uint 17
+  set p call t_project 0
+  set firstpid p
+  set discard call t_mkdir 1 call str 1 utf8 "another-project"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "another-project"
+  set secondpid call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"last\",\"text\":\"Discuss this project\",\"attachments\":[]}" call str 1 utf8 "project" secondpid
+  set p secondpid
+  set state call obj 0
+  set frame call t_frame 2 p state
+  set state call t_click 3 p state call str 1 utf8 "project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "project" firstpid
+  set discard call t_restart 0
+  set viewval call t_invoke 2 call str 1 utf8 "dashboard" 0u
+  set discard call t_equal 2 call key 2 viewval call str 1 utf8 "project" firstpid
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "dashboard" call shape 2 call str 1 utf8 "{\"project\":\"$0\"}" @build append 1 1 call arr 0 secondpid call str 1 utf8 "project" secondpid
+  ret true
+
+pub test_picked_project_opens_new_composer_and_restores_old_draft 0  bool do 9 p uint discard uint state uint frame uint firstpid uint effectval uint response uint pathval uint newpid uint 25
+  set p call t_project 0
+  set firstpid p
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Keep the first project draft."
+  set state call t_click 3 p state call str 1 utf8 "Models"
+  set state call t_click 3 p state call str 1 utf8 "Edit assignment"
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set discard call t_mkdir 1 call str 1 utf8 "second-project"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "second-project"
+  set frame call t_frame 2 p state
+  set effectval call t_event 4 p state call t_control 3 frame call str 1 utf8 "Choose folder…" call str 1 utf8 "button" call obj 0
+  set response call t_invoke 2 call str 1 utf8 "desktop_result" call shape 2 call str 1 utf8 "{\"state\":\"$0\",\"project\":\"$1\",\"after\":\"$2\",\"result\":{\"path\":\"$3\"}}" @build append 1 4 call arr 0 state p call key 2 effectval call str 1 utf8 "after" pathval
+  set state call t_apply 2 p response
+  set newpid call key 2 call key 2 state call str 1 utf8 "nav" call str 1 utf8 "project"
+  set discard call require 2 not call same 2 newpid firstpid call str 1 utf8 "checked test assertion failed"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 frame call str 1 utf8 "layout" call str 1 utf8 "conversation"
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "openReturn" 0u
+  set discard call t_equal 2 call key 2 state call str 1 utf8 "manualFolder" call decode 1 call str 1 utf8 "false"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 ""
+  set state call t_click 3 p state call str 1 utf8 "project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Keep the first project draft."
+  ret true
+
+pub test_chat_multifile_patch_replays_and_keeps_exact_diff 0  bool do 10 p uint discard uint state uint frame uint fileval uint argumentsval uint jobval uint proposed uint resumed uint replay uint 45
+  set p call t_project 0
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"init\",\"-b\",\"main\"]"
+  set discard call t_write 2 call str 1 utf8 "README.md" call str 1 utf8 "wrong\n"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"add\",\"README.md\"]"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"commit\",\"-m\",\"base\"]"
+  set fileval call t_tool 3 p call str 1 utf8 "fs.read" call decode 1 call str 1 utf8 "{\"path\":\"README.md\"}"
+  set argumentsval call shape 2 call str 1 utf8 "{\"files\":[{\"path\":\"README.md\",\"digest\":\"$0\",\"edits\":[{\"old\":\"wrong\",\"new\":\"correct\"}]},{\"path\":\"guide.md\",\"digest\":null,\"edits\":[{\"old\":\"\",\"new\":\"Guide\\n\"}]}]}" @build append 1 1 call arr 0 call key 2 fileval call str 1 utf8 "digest"
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Correct the README and add a second file."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval @build append 1 1 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Prepare the change.\",\"tool\":\"patch.propose\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 argumentsval call str 1 utf8 "wait_for"
+  set jobval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 jobval call str 1 utf8 "local" call str 1 utf8 "chat_patch_propose"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "README.md" call str 1 utf8 "wrong\n"
+  set proposed call t_invoke 2 call str 1 utf8 "chat_patch_propose" call key 2 jobval call str 1 utf8 "arguments"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "chat_patch_propose" call key 2 jobval call str 1 utf8 "arguments" proposed
+  set discard call t_equal 2 call key 2 proposed call str 1 utf8 "state" call str 1 utf8 "completed"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "README.md" call str 1 utf8 "correct\n"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "guide.md" call str 1 utf8 "Guide\n"
+  set discard call t_restart 0
+  set resumed call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 resumed call str 1 utf8 "local" call str 1 utf8 "chat_patch_propose"
+  set discard call t_equal 2 call key 2 resumed call str 1 utf8 "job" call key 2 jobval call str 1 utf8 "job"
+  set discard call require 2 not call same 2 call key 2 resumed call str 1 utf8 "state" call key 2 jobval call str 1 utf8 "state" call str 1 utf8 "checked test assertion failed"
+  set replay call t_invoke 2 call str 1 utf8 "chat_patch_propose" call key 2 resumed call str 1 utf8 "arguments"
+  set discard call t_equal 2 replay proposed
+  set discard call t_done 2 resumed replay
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Patch applied" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Approve and apply patch" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Draft to preserve"
+  set state call t_click 3 p state call str 1 utf8 "Review patch"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "README.md" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "-wrong\n+correct\n" call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "File to review" call str 1 utf8 "select" call str 1 utf8 "value" call str 1 utf8 "README.md"
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "File to review" call str 1 utf8 "select" call str 1 utf8 "choices" 2 call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "File to review" call str 1 utf8 "select" call str 1 utf8 "guide.md"
+  set frame call t_frame 2 p state
+  set discard call require 2 call contains 2 call key 2 call t_control 3 frame call str 1 utf8 "guide.md · New file" call str 1 utf8 "detail" call str 1 utf8 "value" call str 1 utf8 "+Guide" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "README.md" call str 1 utf8 "checked test assertion failed"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Draft to preserve"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "chat_patch_propose" call key 2 jobval call str 1 utf8 "arguments" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_tool_library_keeps_arguments_and_output_per_selection 0  bool do 7 p uint discard uint state uint frame uint firstversion uint secondversion uint choicesval uint 48
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "garden.txt" call str 1 utf8 "Tulip receipt"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "fs.read"
+  set frame call t_frame 2 p state
+  set state call t_edit 5 p state call str 1 utf8 "Matching tools" call str 1 utf8 "list" call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value"
+  set state call t_edit 5 p state call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "{\"path\":\"garden.txt\"}"
+  set state call t_click 3 p state call str 1 utf8 "Run tool"
+  set frame call t_frame 2 p state
+  set discard call require 2 lt 0 call number 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM json_each(?,'$.controls') WHERE substr(value->>'$.id',-7)='/output'" @build append 1 1 call arr 0 frame 0 call str 1 utf8 "n" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "project.info"
+  set frame call t_frame 2 p state
+  set state call t_edit 5 p state call str 1 utf8 "Matching tools" call str 1 utf8 "list" call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call key 2 call t_control 3 frame call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "{\"path\":\"garden.txt\"}" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 eq call number 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM json_each(?,'$.controls') WHERE substr(value->>'$.id',-7)='/output'" @build append 1 1 call arr 0 frame 0 call str 1 utf8 "n" 0 call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "fs.read"
+  set frame call t_frame 2 p state
+  set state call t_edit 5 p state call str 1 utf8 "Matching tools" call str 1 utf8 "list" call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "{\"path\":\"garden.txt\"}"
+  set state call t_click 3 p state call str 1 utf8 "Run tool"
+  set frame call t_frame 2 p state
+  set discard call require 2 lt 0 call number 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM json_each(?,'$.controls') WHERE substr(value->>'$.id',-7)='/output'" @build append 1 1 call arr 0 frame 0 call str 1 utf8 "n" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Arguments" call str 1 utf8 "multiline" call str 1 utf8 "{broken"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call number 1 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT count(*) AS n FROM json_each(?,'$.controls') WHERE substr(value->>'$.id',-7)='/output'" @build append 1 1 call arr 0 frame 0 call str 1 utf8 "n" 0 call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call encode 1 frame call str 1 utf8 "relative path" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "tool.find"
+  set frame call t_frame 2 p state
+  set discard call require 2 eq call size 1 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 1 call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "portable"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "No matching tools." call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 lt 0 call size 1 call t_tool 3 p call str 1 utf8 "tool.find" call decode 1 call str 1 utf8 "{\"query\":\"portable\"}" call str 1 utf8 "checked test assertion failed"
+  set firstversion call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"export\":\"run\",\"capability\":\"integer.increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret 2\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set secondversion call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"export\":\"run\",\"capability\":\"integer.increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret 3\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set state call t_edit 5 p state call str 1 utf8 "Search tools" call str 1 utf8 "input" call str 1 utf8 "increment"
+  set frame call t_frame 2 p state
+  set state call t_edit 5 p state call str 1 utf8 "Matching tools" call str 1 utf8 "list" call key 2 call nth 2 call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices" 0 call str 1 utf8 "value"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Run an exact registered version" call str 1 utf8 "button" call str 1 utf8 "enabled" call decode 1 call str 1 utf8 "false"
+  set frame call t_frame 2 p state
+  set choicesval call key 2 call t_control 3 frame call str 1 utf8 "Matching tools" call str 1 utf8 "list" call str 1 utf8 "choices"
+  set discard call require 2 call contains 2 call encode 1 choicesval firstversion call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call contains 2 call encode 1 choicesval secondversion call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_older_question_destination_after_new_answer_1 0  bool do 12 p uint discard uint state uint frame uint jobval uint submission uint i uint nonce uint answerid uint response uint choicesval uint oldquestion uint 44
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Choose a style."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose a style.\",\"work\":\"Style the page.\",\"question\":\"Which colour?\",\"choices\":[]}]" call str 1 utf8 "wait_for"
+  set i call integer 1 0
+  while lt call number 1 i 13 4
+    set nonce call cat 2 call str 1 utf8 "old-" call encode 1 i
+    set submission call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"$0\",\"text\":\"Intervening topic.\"}" @build append 1 1 call arr 0 nonce call str 1 utf8 "project" p
+    set discard call t_invoke 2 call str 1 utf8 "control" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"stop\",\"request\":\"$0\"}" @build append 1 1 call arr 0 call key 2 submission call str 1 utf8 "request" call str 1 utf8 "project" p
+    set i call integer 1 add call number 1 i 1
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Check the build."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"RESULT\",\"summary\":\"Build checked.\",\"findings\":\"The build passes.\",\"result_kind\":\"final\",\"outcome\":null,\"evidence\":[]}]" call str 1 utf8 "complete_when"
+  set discard call t_invoke 2 call str 1 utf8 "poll" 0u
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Earlier messages" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Which colour?" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Keep this draft."
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set answerid call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow"
+  set discard call require 2 not call same 2 answerid 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Other questions"
+  set frame call t_frame 2 p state
+  set choicesval call key 2 call t_control 3 frame call str 1 utf8 "Question to answer" call str 1 utf8 "select" call str 1 utf8 "choices"
+  set discard call require 2 eq call size 1 choicesval 2 call str 1 utf8 "checked test assertion failed"
+  set oldquestion call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT value->>'$.value' AS value FROM json_each(?) WHERE value->>'$.label'='Which colour?'" @build append 1 1 call arr 0 choicesval 0 call str 1 utf8 "value"
+  set discard call require 2 not call same 2 oldquestion 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Question to answer" call str 1 utf8 "select" oldquestion
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" oldquestion
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Keep this draft."
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "revise" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "steer" 0u
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Other questions" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_older_question_destination_after_new_answer_2 0  bool do 12 p uint discard uint state uint frame uint jobval uint submission uint i uint nonce uint answerid uint response uint choicesval uint oldquestion uint 44
+  set p call t_project 0
+  set state call obj 0
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Choose a style."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Choose a style.\",\"work\":\"Style the page.\",\"question\":\"Which colour?\",\"choices\":[]},{\"type\":\"ASK\",\"summary\":\"Choose a style.\",\"work\":\"Style the page.\",\"question\":\"Which font?\",\"choices\":[]}]" call str 1 utf8 "wait_for"
+  set i call integer 1 0
+  while lt call number 1 i 13 4
+    set nonce call cat 2 call str 1 utf8 "old-" call encode 1 i
+    set submission call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"$0\",\"text\":\"Intervening topic.\"}" @build append 1 1 call arr 0 nonce call str 1 utf8 "project" p
+    set discard call t_invoke 2 call str 1 utf8 "control" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"stop\",\"request\":\"$0\"}" @build append 1 1 call arr 0 call key 2 submission call str 1 utf8 "request" call str 1 utf8 "project" p
+    set i call integer 1 add call number 1 i 1
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Check the build."
+  set state call t_click 3 p state call str 1 utf8 "Send"
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"RESULT\",\"summary\":\"Build checked.\",\"findings\":\"The build passes.\",\"result_kind\":\"final\",\"outcome\":null,\"evidence\":[]}]" call str 1 utf8 "complete_when"
+  set discard call t_invoke 2 call str 1 utf8 "poll" 0u
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Earlier messages" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Which colour?" call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "Keep this draft."
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set answerid call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow"
+  set discard call require 2 not call same 2 answerid 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_click 3 p state call str 1 utf8 "Other questions"
+  set frame call t_frame 2 p state
+  set choicesval call key 2 call t_control 3 frame call str 1 utf8 "Question to answer" call str 1 utf8 "select" call str 1 utf8 "choices"
+  set discard call require 2 eq call size 1 choicesval 3 call str 1 utf8 "checked test assertion failed"
+  set oldquestion call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT value->>'$.value' AS value FROM json_each(?) WHERE value->>'$.label'='Which colour?'" @build append 1 1 call arr 0 choicesval 0 call str 1 utf8 "value"
+  set discard call require 2 not call same 2 oldquestion 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_edit 5 p state call str 1 utf8 "Question to answer" call str 1 utf8 "select" oldquestion
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" oldquestion
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "Keep this draft."
+  set state call t_click 3 p state call str 1 utf8 "New topic"
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "reply" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "revise" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "follow" 0u
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "steer" 0u
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.label" call str 1 utf8 "Other questions" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_directory_only_snapshot_stops_at_entry_limit 0  bool do 6 p uint discard uint state uint frame uint i uint nameval uint 9
+  set p call t_project 0
+  set i call integer 1 0
+  while lt call number 1 i 2001 3
+    set nameval call cat 2 call str 1 utf8 "entry-" call encode 1 i
+    set discard call t_mkdir 1 nameval
+    set i call integer 1 add call number 1 i 1
+  set discard call require 2 call contains 2 call t_error 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p call str 1 utf8 "2000 entries" call str 1 utf8 "checked test assertion failed"
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set frame call t_frame 2 p state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Explore a retained source snapshot" call str 1 utf8 "heading" 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_native_navigation_keeps_composer_and_exact_unicode_dispatch 0  bool do 9 p uint discard uint state uint frame uint composer uint response uint rowsval uint sample uint i uint 31
+  set p call t_project 0
+  set state call obj 0
+  set state call t_click 3 p state call str 1 utf8 "Open project"
+  set state call t_click 3 p state call str 1 utf8 "Move tabs to top"
+  set state call t_click 3 p state call str 1 utf8 "Move tabs to left"
+  set state call t_click 3 p state call str 1 utf8 "project"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Open project" call str 1 utf8 "button" call str 1 utf8 "side" call decode 1 call str 1 utf8 "true"
+  set state call t_cursor 4 p state call str 1 utf8 "🙂 line\nCafé draft." call integer 1 19
+  set state call t_click 3 p state call str 1 utf8 "Models"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 "🙂 line\nCafé draft."
+  set rowsval call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<49) SELECT ?||' '||i||'.' AS text,length(?||' '||i||'.')+1 AS units FROM n" @build append 1 2 call arr 0 call str 1 utf8 "🙂 line\nCafé draft." call str 1 utf8 "🙂 line\nCafé draft."
+  set frame call t_frame 2 p state
+  set composer call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline"
+  set i call integer 1 0
+  while lt call number 1 i 50 5
+    set sample call key 2 call nth 2 rowsval call number 1 i call str 1 utf8 "text"
+    set response call t_event 4 p state composer call shape 2 call str 1 utf8 "{\"value\":\"$0\",\"start\":\"$1\",\"end\":\"$1\"}" @build append 1 2 call arr 0 sample call key 2 call nth 2 rowsval call number 1 i call str 1 utf8 "units"
+    set discard call t_equal 2 call key 2 response call str 1 utf8 "refresh" call str 1 utf8 "none"
+    set state call t_apply 2 p response
+    set i call integer 1 add call number 1 i 1
+  set state call t_cursor 4 p state call str 1 utf8 "🙂 line\nCafé draft." call integer 1 19
+  set frame call t_frame 2 p state
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Send" call str 1 utf8 "button" call obj 0
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "text" call str 1 utf8 "🙂 line\nCafé draft."
+  set discard call require 2 not call same 2 call key 2 call key 2 call key 2 response call str 1 utf8 "request" call str 1 utf8 "input" call str 1 utf8 "key" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_apply 2 p response
+  set frame call t_frame 2 p state
+  set discard call t_equal 2 call key 2 call t_control 3 frame call str 1 utf8 "Message" call str 1 utf8 "multiline" call str 1 utf8 "value" call str 1 utf8 ""
+  set state call t_click 3 p state call str 1 utf8 "Tools"
+  set state call t_click 3 p state call str 1 utf8 "Dictionary"
+  set state call t_click 3 p state call str 1 utf8 "Project graph"
+  set state call t_click 3 p state call str 1 utf8 "Relay"
+  ret true
+
+pub test_large_feed_graph_and_change_pages_remain_bounded 0  bool do 11 p uint discard uint state uint frame uint viewval uint cardsval uint edgesval uint changesval uint compareval uint response uint rowsval uint 47
+  set p call t_project 0
+  set cardsval call key 2 call nth 2 call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<99) SELECT json_group_array(json_object('type','card','label','Submission','text','Message '||i,'details',json_object('request',i),'items',json_array(json_object('type','button','label','Steer','navigate',json_object('steer',i))))) AS 'cards:json' FROM n" call arr 0 0 call str 1 utf8 "cards"
+  set state call obj 0
+  set viewval call shape 2 call str 1 utf8 "{\"project\":\"project\",\"subtitle\":\"Project relay\",\"components\":[{\"type\":\"feed\",\"label\":\"Relay\",\"items\":\"$0\"}]}" @build append 1 1 call arr 0 cardsval
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Message 99" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_custom_click 4 p viewval state call str 1 utf8 "Earlier events"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Message 87" 0u call str 1 utf8 "checked test assertion failed"
+  set state call t_custom_click 4 p viewval state call str 1 utf8 "Newer events"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.value" call str 1 utf8 "Message 99" 0u call str 1 utf8 "checked test assertion failed"
+  set edgesval call key 2 call nth 2 call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<511) SELECT json_group_array(json_object('source','source','target','target-'||i,'name','call')) AS 'edges:json' FROM n" call arr 0 0 call str 1 utf8 "edges"
+  set changesval call key 2 call nth 2 call query 2 call str 1 utf8 "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<1999) SELECT json_group_array(json_object('path','file-'||i,'old','digest')) AS 'changes:json' FROM n" call arr 0 0 call str 1 utf8 "changes"
+  set state call shape 2 call str 1 utf8 "{\"before\":\"old\",\"layers\":{\"coverage\":{\"indexed\":2,\"total\":2},\"edges\":\"$0\",\"changes\":\"$1\"}}" @build append 1 2 call arr 0 edgesval changesval
+  set viewval call decode 1 call str 1 utf8 "{\"project\":\"project\",\"subtitle\":\"Graph\",\"components\":[{\"type\":\"graph_layers\",\"label\":\"Source relationships and activity\",\"op\":\"graph_layers\",\"snapshot\":\"new\",\"versions\":[{\"id\":\"old\"}]}]}"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 lt call size 1 call key 2 frame call str 1 utf8 "controls" 150 call str 1 utf8 "checked test assertion failed"
+  set state call t_custom_click 4 p viewval state call str 1 utf8 "More changes"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Open previous file-12" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set compareval call t_control 3 frame call str 1 utf8 "Compare with snapshot" call str 1 utf8 "select"
+  set response call t_event 4 p state compareval call decode 1 call str 1 utf8 "{\"value\":\"old\"}"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "state" call str 1 utf8 "pages" call str 1 utf8 "changes" call integer 1 1
+  set response call t_event 4 p state compareval call decode 1 call str 1 utf8 "{\"value\":\"different\"}"
+  set discard call t_equal 2 call key 2 call key 2 call key 2 response call str 1 utf8 "state" call str 1 utf8 "pages" call str 1 utf8 "changes" call integer 1 0
+  set state call t_custom_click 4 p viewval state call str 1 utf8 "More relationships"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "source → target-12 · call" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "Results 13–24 of 512" call str 1 utf8 "label" 0u call str 1 utf8 "checked test assertion failed"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?,'$.controls') WHERE value->>'$.label'='Open target'" @build append 1 1 call arr 0 frame
+  set discard call require 2 eq call size 1 rowsval 12 call str 1 utf8 "checked test assertion failed"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Filter relationships" call str 1 utf8 "input" call decode 1 call str 1 utf8 "{\"value\":\"target-511\"}"
+  set state call t_apply 2 p response
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_control 3 frame call str 1 utf8 "source → target-511 · call" call str 1 utf8 "button" 0u call str 1 utf8 "checked test assertion failed"
+  set rowsval call query 2 call str 1 utf8 "SELECT 1 AS n FROM json_each(?,'$.controls') WHERE value->>'$.label'='Open target'" @build append 1 1 call arr 0 frame
+  set discard call require 2 eq call size 1 rowsval 1 call str 1 utf8 "checked test assertion failed"
+  set response call t_event 4 p state call t_control 3 frame call str 1 utf8 "Filter relationships" call str 1 utf8 "input" call decode 1 call str 1 utf8 "{\"value\":\"not-a-path\"}"
+  set state call t_apply 2 p response
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "graph/no-edges" 0u call str 1 utf8 "checked test assertion failed"
+  set state call put 3 state call str 1 utf8 "layers" call put 3 call key 2 state call str 1 utf8 "layers" call str 1 utf8 "snapshot" call str 1 utf8 "different-snapshot"
+  set frame call t_custom_frame 2 viewval state
+  set discard call require 2 not call same 2 call t_find_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "graph/inspect-prompt" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call t_has_json 3 frame call str 1 utf8 "$.id" call str 1 utf8 "graph/coverage" call str 1 utf8 "checked test assertion failed"
+  ret true

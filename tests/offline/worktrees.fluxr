@@ -1,0 +1,69 @@
+fluxr 1
+
+pub test_exact_grants_startup_recovery_and_destructive_removal 0  bool do 11 p uint discard uint proposal uint grantval uint saved uint listval uint worktreeval uint pathval uint removeval uint receipt uint before uint 36
+  set p call t_project 0
+  set discard call t_init_git 0
+  set before call git_inspect 1 host test_root uint 0
+  set proposal call t_invoke 2 call str 1 utf8 "worktree_propose" call put 3 call decode 1 call str 1 utf8 "{\"operation\":\"git.worktree_create\"}" call str 1 utf8 "project" p
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_apply" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"grant\":\"model authority\"}" @build append 1 1 call arr 0 call key 2 proposal call str 1 utf8 "mutation" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"different exact bytes\"}" @build append 1 1 call arr 0 call key 2 proposal call str 1 utf8 "mutation" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "worktree.authorize" call decode 1 call str 1 utf8 "{}" 0u call str 1 utf8 "checked test assertion failed"
+  set grantval call key 2 call t_invoke 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"$1\"}" @build append 1 2 call arr 0 call key 2 proposal call str 1 utf8 "mutation" call key 2 proposal call str 1 utf8 "digest" call str 1 utf8 "project" p call str 1 utf8 "grant"
+  set discard call query 2 call str 1 utf8 "UPDATE managed_worktrees SET state='executing' WHERE id=?" @build append 1 1 call arr 0 call key 2 proposal call str 1 utf8 "mutation"
+  set discard call t_restart 0
+  set saved call t_invoke 2 call str 1 utf8 "worktree_get" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\"}" @build append 1 1 call arr 0 call key 2 proposal call str 1 utf8 "mutation" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 saved call str 1 utf8 "state" call str 1 utf8 "completed"
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "worktree_apply" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"grant\":\"$1\"}" @build append 1 2 call arr 0 call key 2 proposal call str 1 utf8 "mutation" grantval call str 1 utf8 "project" p call key 2 saved call str 1 utf8 "result"
+  set listval call worktree_inspect 1 host test_root uint 0
+  set worktreeval call nth 2 call key 2 listval call str 1 utf8 "worktrees" 0
+  set discard call t_equal 2 call key 2 worktreeval call str 1 utf8 "state" call str 1 utf8 "clean"
+  set pathval call key 2 worktreeval call str 1 utf8 "path"
+  set discard call require 2 call directory_available 1 pathval call str 1 utf8 "checked test assertion failed"
+  set removeval call t_invoke 2 call str 1 utf8 "worktree_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"git.worktree_remove\",\"worktree\":\"$0\"}" @build append 1 1 call arr 0 call key 2 worktreeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"$1\"}" @build append 1 2 call arr 0 call key 2 removeval call str 1 utf8 "mutation" call key 2 removeval call str 1 utf8 "digest" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set grantval call key 2 call t_invoke 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"$1\",\"destructive\":true}" @build append 1 2 call arr 0 call key 2 removeval call str 1 utf8 "mutation" call key 2 removeval call str 1 utf8 "digest" call str 1 utf8 "project" p call str 1 utf8 "grant"
+  set discard call t_invoke 2 call str 1 utf8 "worktree_revoke" call put 3 call shape 2 call str 1 utf8 "{\"grant\":\"$0\"}" @build append 1 1 call arr 0 grantval call str 1 utf8 "project" p
+  set discard call query 2 call str 1 utf8 "UPDATE managed_worktrees SET state='executing' WHERE id=?" @build append 1 1 call arr 0 call key 2 removeval call str 1 utf8 "mutation"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "worktree_recover" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\"}" @build append 1 1 call arr 0 call key 2 removeval call str 1 utf8 "mutation" call str 1 utf8 "project" p call str 1 utf8 "state" call str 1 utf8 "held"
+  set discard call require 2 call directory_available 1 pathval call str 1 utf8 "checked test assertion failed"
+  set removeval call t_invoke 2 call str 1 utf8 "worktree_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"git.worktree_remove\",\"worktree\":\"$0\"}" @build append 1 1 call arr 0 call key 2 worktreeval call str 1 utf8 "id" call str 1 utf8 "project" p
+  set grantval call key 2 call t_invoke 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"$1\",\"destructive\":true}" @build append 1 2 call arr 0 call key 2 removeval call str 1 utf8 "mutation" call key 2 removeval call str 1 utf8 "digest" call str 1 utf8 "project" p call str 1 utf8 "grant"
+  set receipt call t_invoke 2 call str 1 utf8 "worktree_apply" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"grant\":\"$1\"}" @build append 1 2 call arr 0 call key 2 removeval call str 1 utf8 "mutation" grantval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "completed"
+  set discard call require 2 not call directory_available 1 pathval call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "a.txt" call str 1 utf8 "a-old\n"
+  set discard call t_equal 2 call key 2 call git_inspect 1 host test_root uint 0 call str 1 utf8 "head" call key 2 before call str 1 utf8 "head"
+  set discard call t_equal 2 call key 2 call git_inspect 1 host test_root uint 0 call str 1 utf8 "index_digest" call key 2 before call str 1 utf8 "index_digest"
+  set discard call query 2 call str 1 utf8 "UPDATE managed_worktrees SET state='uncertain',result=NULL WHERE id=?" @build append 1 1 call arr 0 call key 2 removeval call str 1 utf8 "mutation"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "worktree_recover" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\"}" @build append 1 1 call arr 0 call key 2 removeval call str 1 utf8 "mutation" call str 1 utf8 "project" p call str 1 utf8 "state" call str 1 utf8 "completed"
+  ret true
+
+pub test_arbitrary_removal_ids_preserve_owner_checkout 0  bool do 2 p uint discard uint 6
+  set p call t_project 0
+  set discard call t_init_git 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_propose" call put 3 call decode 1 call str 1 utf8 "{\"operation\":\"git.worktree_remove\",\"worktree\":\"../../outside\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_propose" call put 3 call decode 1 call str 1 utf8 "{\"operation\":\"git.worktree_remove\",\"worktree\":\"missing\"}" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "a.txt" call str 1 utf8 "a-old\n"
+  ret true
+
+pub test_unmerged_linked_target_refuses_removal 0  bool do 9 p uint discard uint headval uint targetval uint proposal uint grantval uint receipt uint listval uint worktreeval uint 20
+  set p call t_project 0
+  set discard call t_init_git 0
+  set headval call key 2 call git_inspect 1 host test_root uint 0 call str 1 utf8 "head"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"checkout\",\"-b\",\"unmerged-target\"]"
+  set discard call t_write 2 call str 1 utf8 "a.txt" call str 1 utf8 "new linked target\n"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"add\",\"a.txt\"]"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"commit\",\"-m\",\"unmerged managed work\"]"
+  set targetval call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"rev-parse\",\"HEAD\"]"
+  set discard call t_git 2 call str 1 utf8 "" call decode 1 call str 1 utf8 "[\"checkout\",\"main\"]"
+  set proposal call t_invoke 2 call str 1 utf8 "worktree_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"git.worktree_create\",\"target\":\"$0\"}" @build append 1 1 call arr 0 targetval call str 1 utf8 "project" p
+  set grantval call key 2 call t_invoke 2 call str 1 utf8 "worktree_authorize" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"digest\":\"$1\"}" @build append 1 2 call arr 0 call key 2 proposal call str 1 utf8 "mutation" call key 2 proposal call str 1 utf8 "digest" call str 1 utf8 "project" p call str 1 utf8 "grant"
+  set receipt call t_invoke 2 call str 1 utf8 "worktree_apply" call put 3 call shape 2 call str 1 utf8 "{\"mutation\":\"$0\",\"grant\":\"$1\"}" @build append 1 2 call arr 0 call key 2 proposal call str 1 utf8 "mutation" grantval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "completed"
+  set listval call worktree_inspect 1 host test_root uint 0
+  set worktreeval call nth 2 call key 2 listval call str 1 utf8 "worktrees" 0
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "worktree_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"git.worktree_remove\",\"worktree\":\"$0\"}" @build append 1 1 call arr 0 call key 2 worktreeval call str 1 utf8 "id" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 call directory_available 1 call key 2 worktreeval call str 1 utf8 "path" call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_read 1 call str 1 utf8 "a.txt" call str 1 utf8 "a-old\n"
+  set discard call t_equal 2 call key 2 call git_inspect 1 host test_root uint 0 call str 1 utf8 "head" headval
+  ret true

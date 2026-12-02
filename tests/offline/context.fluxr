@@ -1,0 +1,72 @@
+fluxr 1
+
+pub test_snapshot_ids_are_scoped_to_their_project 0  bool do 5 p uint discard uint snapshotval uint secondpid uint pathval uint 7
+  set p call t_project 0
+  set snapshotval call key 2 call t_invoke 2 call str 1 utf8 "capture_graph" call put 3 call decode 1 call str 1 utf8 "{}" call str 1 utf8 "project" p call str 1 utf8 "snapshot"
+  set discard call t_mkdir 1 call str 1 utf8 "second-project"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "second-project"
+  set secondpid call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "dashboard" call shape 2 call str 1 utf8 "{\"project\":\"$0\",\"view\":\"graph\",\"snapshot\":\"$1\"}" @build append 1 2 call arr 0 secondpid snapshotval 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_linked_dictionary_expansion_pins_revision_and_revokes_link 0  bool do 8 p uint discard uint original uint secondpid uint pathval uint refsval uint expanded uint revised uint 17
+  set p call t_project 0
+  set original call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Café\",\"kind\":\"knowledge\",\"definition\":\"First wording.\"}" call str 1 utf8 "project" p
+  set discard call t_mkdir 1 call str 1 utf8 "second-project"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "second-project"
+  set secondpid call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 p call str 1 utf8 "project" secondpid
+  set refsval @build append 1 2 call arr 0 original original
+  set expanded call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"expand\",\"refs\":\"$0\"}" @build append 1 1 call arr 0 refsval call str 1 utf8 "project" secondpid
+  set discard call require 2 eq call size 1 expanded 1 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 expanded 0 call str 1 utf8 "definition" call str 1 utf8 "definition" call str 1 utf8 "First wording."
+  set revised call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"save\",\"id\":\"$0\",\"revision\":1,\"name\":\"Caf\\u00e9\",\"definition\":\"Revised.\",\"kind\":\"knowledge\"}" @build append 1 1 call arr 0 call key 2 original call str 1 utf8 "id" call str 1 utf8 "project" p
+  set expanded call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"expand\",\"refs\":\"$0\"}" @build append 1 1 call arr 0 refsval call str 1 utf8 "project" secondpid
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 expanded 0 call str 1 utf8 "definition" call str 1 utf8 "revision" call integer 1 1
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"unlink\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 p call str 1 utf8 "project" secondpid
+  set expanded call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"expand\",\"refs\":\"$0\"}" @build append 1 1 call arr 0 refsval call str 1 utf8 "project" secondpid
+  set discard call t_equal 2 call key 2 call nth 2 expanded 0 call str 1 utf8 "definition" 0u
+  ret true
+
+pub test_linked_owner_dictionary_cannot_grant_third_dictionary 0  bool do 10 p uint discard uint owner uint third uint pathval uint targetval uint sourceval uint locked uint visible uint termval uint 20
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "owner"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "owner"
+  set owner call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call t_mkdir 1 call str 1 utf8 "third"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "third"
+  set third call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set targetval call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Beach\",\"kind\":\"knowledge\",\"definition\":\"Original.\"}" call str 1 utf8 "project" third
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 third call str 1 utf8 "project" owner
+  set sourceval call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Coast\",\"kind\":\"knowledge\",\"definition\":\"Visit Beach.\"}" call str 1 utf8 "project" owner
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 owner call str 1 utf8 "project" p
+  set locked call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 sourceval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 call key 2 locked call str 1 utf8 "entry" call str 1 utf8 "links" call decode 1 call str 1 utf8 "[]"
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 third call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"save\",\"id\":\"$0\",\"revision\":1,\"name\":\"Beach\",\"kind\":\"knowledge\",\"definition\":\"Revised.\"}" @build append 1 1 call arr 0 call key 2 targetval call str 1 utf8 "id" call str 1 utf8 "project" third
+  set visible call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 sourceval call str 1 utf8 "project" p
+  set termval call nth 2 call key 2 call key 2 visible call str 1 utf8 "entry" call str 1 utf8 "links" 0
+  set discard call t_equal 2 call key 2 termval call str 1 utf8 "revision" call integer 1 1
+  set discard call t_equal 2 call key 2 call key 2 call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 termval call str 1 utf8 "project" p call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Original."
+  ret true
+
+pub test_only_owner_accepts_exact_revision_wording_proposal 0  bool do 9 p uint discard uint owner uint pathval uint original uint sourceval uint first uint stale uint accepted uint 19
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "owner"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "owner"
+  set owner call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set original call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call decode 1 call str 1 utf8 "{\"op\":\"save\",\"name\":\"Week\",\"kind\":\"knowledge\",\"definition\":\"Seven days.\"}" call str 1 utf8 "project" owner
+  set discard call t_invoke 2 call str 1 utf8 "dictionary" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"link\",\"dictionary\":\"$0\"}" @build append 1 1 call arr 0 owner call str 1 utf8 "project" p
+  set sourceval call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"note.txt\",\"mime\":\"text/plain\",\"base64\":\"aW5wdXQ=\"}" call str 1 utf8 "project" p
+  set first call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"entry\":\"$0\",\"revision\":1,\"source\":\"$1\",\"definition\":\"Five working days.\"}" @build append 1 2 call arr 0 call key 2 original call str 1 utf8 "id" call key 2 sourceval call str 1 utf8 "id"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"entry\":\"$0\",\"revision\":1,\"source\":\"$1\",\"definition\":\"Five working days.\"}" @build append 1 2 call arr 0 call key 2 original call str 1 utf8 "id" call key 2 sourceval call str 1 utf8 "id" first
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "review_definition" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"accept\",\"proposal\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set stale call t_tool 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"entry\":\"$0\",\"revision\":1,\"source\":\"$1\",\"definition\":\"A schedule.\"}" @build append 1 2 call arr 0 call key 2 original call str 1 utf8 "id" call key 2 sourceval call str 1 utf8 "id"
+  set accepted call t_invoke 2 call str 1 utf8 "review_definition" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"accept\",\"proposal\":\"$0\"}" @build append 1 1 call arr 0 first call str 1 utf8 "project" owner
+  set discard call t_equal 2 call key 2 accepted call str 1 utf8 "status" call str 1 utf8 "accepted"
+  set discard call t_equal 2 call key 2 call key 2 accepted call str 1 utf8 "ref" call str 1 utf8 "revision" call integer 1 2
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "review_definition" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"accept\",\"proposal\":\"$0\"}" @build append 1 1 call arr 0 stale call str 1 utf8 "project" owner call str 1 utf8 "status" call str 1 utf8 "conflict"
+  set discard call t_equal 2 call key 2 call key 2 call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 original call str 1 utf8 "project" p call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Seven days."
+  set discard call t_equal 2 call key 2 call key 2 call t_invoke 2 call str 1 utf8 "term_view" call put 3 call shape 2 call str 1 utf8 "{\"ref\":\"$0\"}" @build append 1 1 call arr 0 call key 2 accepted call str 1 utf8 "ref" call str 1 utf8 "project" p call str 1 utf8 "entry" call str 1 utf8 "definition" call str 1 utf8 "Five working days."
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "dictionary.propose" call shape 2 call str 1 utf8 "{\"entry\":\"$0\",\"revision\":2,\"source\":\"missing\",\"definition\":\"No source\"}" @build append 1 1 call arr 0 call key 2 original call str 1 utf8 "id" 0u call str 1 utf8 "checked test assertion failed"
+  ret true

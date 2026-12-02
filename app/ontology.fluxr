@@ -31,3 +31,120 @@ pub chat_knowledge_amend 1 arg uint uint do 4 jid uint entry uint args uint disc
   set args call key 2 entry call str 1 utf8 "args"
   set discard call check 2 call key 2 call resource 1 call str 1 utf8 "knowledge_tool.json" call str 1 utf8 "arguments" args
   ret call ontology_change 3 call key 2 entry call str 1 utf8 "project" call put 3 args call str 1 utf8 "op" call str 1 utf8 "amend" jid
+
+fn ontology_edges 3 pid uint nodes uint limitval int uint ret call query 2 call asset 1 call str 1 utf8 "knowledge_edges.sql" @build append 1 3 call arr 0 pid nodes call integer 1 limitval
+
+fn ontology_browse 2 pid uint arg uint uint do 6 data uint selected uint links uint incident uint scene uint result uint 7
+  set data call nth 2 call query 2 call asset 1 call str 1 utf8 "knowledge_browse.sql" @build append 1 2 call arr 0 pid arg 0
+  set selected call key 2 call key 2 data call str 1 utf8 "selected" call str 1 utf8 "id"
+  set links call ontology_edges 3 pid call key 2 data call str 1 utf8 "visible" 512
+  set incident call query 2 call str 1 @text r#"SELECT value->>'$.from' AS "from",value->>'$.to' AS "to",value->>'$.kind' kind,value->>'$.origin' origin FROM json_each(?1) WHERE ?2 IN(value->>'$.from',value->>'$.to') ORDER BY key"# @build append 1 2 call arr 0 links selected
+  set scene call shape 2 call str 1 @text r#"{"nodes":"$0","edges":"$1","selected":"$2"}"# @build append 1 3 call arr 0 call key 2 data call str 1 utf8 "nodes" links selected
+  set result call shape 2 call str 1 @text r#"{"choices":"$0","selected":"$1","status":"$2","has_more":"$3","offset":"$4","incident":"$5","scene":"$6"}"# @build append 1 7 call arr 0 call key 2 data call str 1 utf8 "choices" call key 2 data call str 1 utf8 "selected" call key 2 data call str 1 utf8 "status" call key 2 data call str 1 utf8 "has_more" call key 2 data call str 1 utf8 "offset" incident scene
+  ret result
+
+fn ontology_refresh 3 pid uint root uint force uint uint do 3 scan uint result uint discard uint 9
+  if not call same 2 force call decode 1 call str 1 utf8 "true" 2
+    set result call nth 2 call query 2 call str 1 @text r#"SELECT files,iif(partial,'true','false') AS "partial:json" FROM ontology_refreshes WHERE project=? AND refreshed>unixepoch()-30"# call append 2 call arr 0 pid 0
+    if not call same 2 result 0u 1
+      ret result
+    0
+  0
+  set scan host source_index uint 1 uint root
+  set discard call query 2 call str 1 @text r#"UPDATE ontology_sources SET active=0 WHERE project=? AND origin='source' AND active=1"# call append 2 call arr 0 pid
+  set result call shape 2 call str 1 @text r#"{"files":"$0","partial":"$1"}"# @build append 1 2 call arr 0 call key 2 scan call str 1 utf8 "files" call key 2 scan call str 1 utf8 "partial"
+  if call same 2 call key 2 scan call str 1 utf8 "available" call decode 1 call str 1 utf8 "false" 2
+    set discard call query 2 call str 1 utf8 "DELETE FROM ontology_refreshes WHERE project=?" call append 2 call arr 0 pid
+    ret result
+  0
+  set discard call query 2 call str 1 @text r#"
+    INSERT INTO ontology_sources(project,id,kind,label,body,path,digest,start,end,origin)
+    SELECT ?1,value->>'$.id',value->>'$.kind',value->>'$.label',value->>'$.body',value->>'$.path',value->>'$.digest',value->>'$.start',value->>'$.end','source'
+    FROM json_each(?2,'$.nodes') WHERE true ON CONFLICT(project,id) DO UPDATE SET active=1
+  "# @build append 1 2 call arr 0 pid scan
+  set discard call query 2 call str 1 @text r#"
+    INSERT INTO ontology_refreshes VALUES(?1,unixepoch(),?2->>'$.files',?2->>'$.partial')
+    ON CONFLICT(project) DO UPDATE SET refreshed=excluded.refreshed,files=excluded.files,partial=excluded.partial
+  "# @build append 1 2 call arr 0 pid result
+  set discard call query 2 call str 1 @text r#"
+    DELETE FROM ontology_sources AS n WHERE project=? AND origin='source' AND active=0
+    AND NOT EXISTS(SELECT 1 FROM ontology_revisions r WHERE r.project=n.project AND r.node=n.id)
+    AND NOT EXISTS(SELECT 1 FROM ontology_edges e WHERE e.project=n.project AND n.id IN(e.source,e.target))
+  "# call append 2 call arr 0 pid
+  ret result
+
+fn ontology_recall_at 2 jid uint checkpoint int uint do 3 data uint nodes uint links uint 5
+  set data call nth 2 call query 2 call asset 1 call str 1 utf8 "knowledge_recall.sql" @build append 1 2 call arr 0 jid call integer 1 checkpoint 0
+  set nodes call key 2 data call str 1 utf8 "nodes"
+  if eq call size 1 nodes 0 1
+    ret 0u
+  0
+  set links call ontology_edges 3 call key 2 data call str 1 utf8 "project" nodes 24
+  ret call shape 2 call str 1 @text r#"{"checkpoint":"$0","nodes":"$1","edges":"$2","scope":"Project evidence for this turn. Verify source and inferred relationships before using them."}"# @build append 1 3 call arr 0 call key 2 data call str 1 utf8 "checkpoint" nodes links
+
+fn ontology_recall 1 jid uint uint ret call ontology_recall_at 2 jid 0
+
+fn ontology_checkpoint 1 jid uint uint do 2 active uint contextval uint 4
+  set active call nth 2 call query 2 call str 1 @text r#"SELECT j.request,j.session FROM jobs j JOIN requests r ON r.id=j.request AND r.revision=j.revision WHERE j.id=? AND j.state='accepted' AND r.state='open'"# call append 2 call arr 0 jid 0
+  if call same 2 active 0u 1
+    ret 0u
+  0
+  set contextval call ontology_recall_at 2 jid 1
+  ret call query 2 call str 1 @text r#"
+    INSERT INTO ontology_checkpoints VALUES(?1->>'$.request',?1->>'$.session',?2,(SELECT json_group_array(value->>'$.id') FROM json_each(?3,'$.nodes')))
+    ON CONFLICT(request,session) DO UPDATE SET job=excluded.job,nodes=excluded.nodes
+  "# @build append 1 3 call arr 0 active jid contextval
+
+fn ontology_record 1 jid uint uint do 1 discard uint 2
+  set discard call query 2 call str 1 @text r#"
+    INSERT OR IGNORE INTO ontology_sources(project,id,kind,label,body,origin,request,source_job)
+    SELECT j.project,a.id,'observation',substr(coalesce(a.payload->>'$.summary','Agent finding'),1,240),
+           substr(a.payload->>'$.findings',1,3500),'agent response',j.request,j.id
+    FROM actions a JOIN jobs j ON j.id=a.job JOIN requests r ON r.id=j.request
+    WHERE j.id=?1 AND j.state='accepted' AND j.revision=r.revision AND j.role<>'workflow_improver'
+      AND a.kind='RESULT' AND a.state IN ('evidence','closing','accepted','executed') AND single_line(coalesce(a.payload->>'$.findings',''))<>''
+  "# call append 2 call arr 0 jid
+  ret call query 2 call str 1 @text r#"
+    DELETE FROM ontology_sources AS n WHERE project=(SELECT project FROM jobs WHERE id=?1) AND origin='agent response'
+    AND n.id IN (SELECT id FROM ontology_sources WHERE project=n.project AND origin='agent response' ORDER BY rowid DESC LIMIT -1 OFFSET 96)
+    AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.id=n.request AND r.state='open')
+    AND NOT EXISTS(SELECT 1 FROM ontology_revisions v WHERE v.project=n.project AND v.node=n.id)
+    AND NOT EXISTS(SELECT 1 FROM ontology_edges e WHERE e.project=n.project AND n.id IN(e.source,e.target))
+  "# call append 2 call arr 0 jid
+
+fn ontology_change 3 pid uint arg uint jid uint uint do 6 args uint state uint receipt uint links uint discard uint op uint 10
+  set args @build append 1 3 call arr 0 pid arg jid
+  set receipt call nth 2 call query 2 call str 1 @text r#"
+    SELECT node id,revision,trust,human_reviews,iif(human_amended,'true','false') AS "human_amended:json"
+    FROM ontology_revisions WHERE project=?1 AND node=?2->>'$.node' AND source_job=?3
+  "# args 0
+  if not call same 2 receipt 0u 1
+    ret receipt
+  0
+  set state call nth 2 call query 2 call asset 1 call str 1 utf8 "knowledge_change.sql" args 0
+  set discard call require 2 call same 2 call key 2 state call str 1 utf8 "error" 0u call ui_default 2 call key 2 state call str 1 utf8 "error" call str 1 utf8 "invalid"
+  set op call key 2 state call str 1 utf8 "op"
+  if call same 2 op call str 1 utf8 "unlink" 3
+    set links call ontology_edges 3 pid @build append 1 2 call arr 0 call key 2 state call str 1 utf8 "old" call key 2 state call str 1 utf8 "other" 512
+    set receipt call nth 2 call query 2 call str 1 @text r#"SELECT 1 FROM json_each(?1) WHERE value->>'$.from'=?2->>'$.src' AND value->>'$.to'=?2->>'$.dst' AND value->>'$.kind'=?2->>'$.kind'"# @build append 1 2 call arr 0 links state 0
+    set discard call require 2 not call same 2 receipt 0u call str 1 utf8 "The relationship is unavailable"
+  0
+  if or call same 2 op call str 1 utf8 "link" call same 2 op call str 1 utf8 "unlink" 2
+    set receipt call query 2 call str 1 @text r#"
+      INSERT INTO ontology_edges VALUES(?1,?2->>'$.src',?2->>'$.dst',?2->>'$.kind',?2->>'$.op'='unlink')
+      ON CONFLICT(project,source,target,kind) DO UPDATE SET hidden=excluded.hidden WHERE hidden<>excluded.hidden
+    "# @build append 1 2 call arr 0 pid state
+    set discard call require 2 call same 2 receipt call integer 1 1 call str 1 utf8 "The relationship is unchanged"
+  0
+  set receipt call nth 2 call query 2 call str 1 @text r#"
+    INSERT INTO ontology_revisions(project,node,revision,body,trust,human_reviews,human_amended,operation,actor,source_job,current_verified,evidence)
+    SELECT project,id,revision+1,iif(?2->>'$.op'='amend',?2->>'$.body',body),
+           trust+CASE WHEN ?3 IS NOT NULL THEN 2 WHEN ?2->>'$.op'='amend' THEN 15 WHEN ?2->>'$.op'='review' THEN 10 ELSE 5 END,
+           human_reviews+(?2->>'$.op'='review'),human_amended OR (?3 IS NULL AND ?2->>'$.op'='amend'),
+           ?2->>'$.op',iif(?3 IS NULL,'human','agent'),?3,
+           CASE ?2->>'$.op' WHEN 'amend' THEN ?3 IS NULL WHEN 'review' THEN 1 ELSE current_human_verified END,
+           CASE WHEN ?3 IS NOT NULL THEN ?2->>'$.evidence' WHEN ?2->>'$.op'='amend' THEN NULL ELSE evidence END
+    FROM knowledge_nodes WHERE project=?1 AND id=?2->>'$.node'
+    RETURNING node id,revision,trust,human_reviews,iif(human_amended,'true','false') AS "human_amended:json"
+  "# args 0
+  ret receipt

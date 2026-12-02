@@ -1,0 +1,63 @@
+fluxr 1
+
+pub test_subscription_attachment 0  bool do 7 p uint discard uint attachment uint jobval uint response uint improvement uint row uint 20
+  set p call t_project 0
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"workflow_improver\",\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set attachment call t_invoke 2 call str 1 utf8 "capture" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"color.txt\",\"mime\":\"text/plain\",\"base64\":\"bWFyaWdvbGQ=\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"live\",\"text\":\"Return the attached word as a direct final result.\",\"attachments\":[\"$0\"]}" @build append 1 1 call arr 0 call key 2 attachment call str 1 utf8 "id" call str 1 utf8 "project" p
+  set jobval call t_next 0
+  set response host test_exchange uint 1 uint call key 2 jobval call str 1 utf8 "transport"
+  set discard call t_invoke 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":\"$2\"}" @build append 1 3 call arr 0 call key 2 jobval call str 1 utf8 "job" call key 2 jobval call str 1 utf8 "attempt" response
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM finals" call integer 1 1
+  set row call nth 2 call query 2 call str 1 utf8 "SELECT coalesce(max(payload->>'$.findings'),'') AS findings FROM finals JOIN actions ON actions.id=finals.action" call arr 0 0
+  set discard call require 2 call contains 2 call lower 1 call key 2 row call str 1 utf8 "findings" call str 1 utf8 "marigold" call str 1 utf8 "checked test assertion failed"
+  set improvement call t_next 0
+  set response host test_exchange uint 1 uint call key 2 improvement call str 1 utf8 "transport"
+  set discard call t_invoke 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":\"$2\"}" @build append 1 3 call arr 0 call key 2 improvement call str 1 utf8 "job" call key 2 improvement call str 1 utf8 "attempt" response
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "poll" 0u 0u
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM attempts" call integer 1 2
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM improvements" call integer 1 1
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM events WHERE kind='Final result'" call integer 1 1
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM actions WHERE payload->>'$.outcome'='no_change'" call integer 1 1
+  ret true
+
+pub test_subscription_reads_open_project 0  bool do 11 p uint discard uint displayname uint jobval uint question uint receipt uint response uint answer uint steps int turns int readname bool 15
+  set p call t_project 0
+  set displayname call cat 2 call str 1 utf8 "Orchard-" call uid 0
+  set discard call t_write 2 call str 1 utf8 "README.md" call cat 2 call str 1 utf8 "Display name: " displayname
+  set discard call t_invoke 2 call str 1 utf8 "save_model" call put 3 call decode 1 call str 1 utf8 "{\"role\":\"discriminator\",\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"low\"}" call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"open-project\",\"text\":\"What exact display name does the README give this project?\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set jobval call t_next 0
+  set discard call t_respond 3 jobval call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Ask for the README.\",\"work\":\"Identify the display name.\",\"question\":\"Can you attach the README?\",\"choices\":[]}]" call str 1 utf8 "wait_for"
+  set question call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM questions" call arr 0 0 call str 1 utf8 "id"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"answer\",\"text\":\"I have no attachment. Please check the project I opened.\",\"attachments\":[],\"reply\":\"$0\"}" @build append 1 1 call arr 0 question call str 1 utf8 "project" p
+  set steps 0
+  set turns 0
+  set readname false
+  while lt steps 16 6
+    next steps
+    set jobval call t_invoke 2 call str 1 utf8 "poll" 0u
+    if call same 2 call key 2 jobval call str 1 utf8 "local" call str 1 utf8 "seal" 1
+    set discard call t_invoke 2 call str 1 utf8 "seal" jobval
+  1
+    if call same 2 call key 2 jobval call str 1 utf8 "local" call str 1 utf8 "tool_run" 3
+      set receipt call t_invoke 2 call str 1 utf8 "tool_run" call key 2 jobval call str 1 utf8 "arguments"
+      if and call same 2 call key 2 call key 2 jobval call str 1 utf8 "arguments" call str 1 utf8 "tool" call str 1 utf8 "fs.read" call contains 2 call key 2 call key 2 receipt call str 1 utf8 "value" call str 1 utf8 "text" displayname 1
+        set readname true
+      0
+      set discard call t_invoke 2 call str 1 utf8 "tool_done" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"result\":\"$1\"}" @build append 1 2 call arr 0 call key 2 jobval call str 1 utf8 "job" receipt
+    4
+      next turns
+      set discard call require 2 le turns 5 call str 1 utf8 "project lookup exceeded five subscription turns"
+      set response host test_exchange uint 1 uint call key 2 jobval call str 1 utf8 "transport"
+      set discard call t_invoke 2 call str 1 utf8 "receive" call shape 2 call str 1 utf8 "{\"job\":\"$0\",\"attempt\":\"$1\",\"response\":\"$2\"}" @build append 1 3 call arr 0 call key 2 jobval call str 1 utf8 "job" call key 2 jobval call str 1 utf8 "attempt" response
+    set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM questions" call integer 1 1
+    set answer call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT max(payload->>'$.findings') AS findings FROM finals JOIN actions ON actions.id=finals.action" call arr 0 0 call str 1 utf8 "findings"
+    if not call same 2 answer 0u 3
+    set discard call require 2 and readname call contains 2 answer displayname call str 1 utf8 "answer must use README name observed by real file tool"
+    set discard call t_equal 2 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT state FROM questions WHERE id=?" @build append 1 1 call arr 0 question 0 call str 1 utf8 "state" call str 1 utf8 "answered"
+    ret true
+  0
+  set discard call require 2 false call str 1 utf8 "checked test assertion failed"
+  ret false

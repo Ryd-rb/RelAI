@@ -1,0 +1,50 @@
+fluxr 1
+
+pub test_identical_reinstall_preserves_reference_and_removal 0  bool do 6 p uint discard uint pathval uint installed uint before uint after uint 15
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "sample-skill"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "sample-skill"
+  set discard call t_write 2 call str 1 utf8 "sample-skill/SKILL.md" call str 1 utf8 "---\nname: styleguide\ndescription: Writing style\n---\nUse short words."
+  set installed call t_invoke 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p
+  set before call t_invoke 2 call str 1 utf8 "suggest_terms" call put 3 call decode 1 call str 1 utf8 "{\"prefix\":\"styleguide\"}" call str 1 utf8 "project" p
+  set discard call require 2 eq call size 1 before 1 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p call str 1 utf8 "id" call key 2 installed call str 1 utf8 "id"
+  set after call t_invoke 2 call str 1 utf8 "suggest_terms" call put 3 call decode 1 call str 1 utf8 "{\"prefix\":\"styleguide\"}" call str 1 utf8 "project" p
+  set discard call t_equal 2 before after
+  set discard call t_invoke 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"remove\",\"id\":\"$0\"}" @build append 1 1 call arr 0 call key 2 installed call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "suggest_terms" call put 3 call decode 1 call str 1 utf8 "{\"prefix\":\"styleguide\"}" call str 1 utf8 "project" p call decode 1 call str 1 utf8 "[]"
+  set discard call t_write 2 call str 1 utf8 "sample-skill/SKILL.md" call str 1 utf8 "---\nname: \"   \"\ndescription: Writing style\n---\nUse short words."
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_manifest_nonarray_0_rejected 0  bool do 3 p uint discard uint pathval uint 7
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "unicode-skill"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "unicode-skill"
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/SKILL.md" call str 1 utf8 "---\nname: Étage\ndescription: Test skill\n---\nRemember the floor."
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/relai-skill.json" call str 1 utf8 "{\"tool_refs\": {}}"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_manifest_nonarray_1_rejected 0  bool do 3 p uint discard uint pathval uint 7
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "unicode-skill"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "unicode-skill"
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/SKILL.md" call str 1 utf8 "---\nname: Étage\ndescription: Test skill\n---\nRemember the floor."
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/relai-skill.json" call str 1 utf8 "{\"tool_drafts\": {}}"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_skill_search_folds_unicode_and_preserves_pinned_body 0  bool do 6 p uint discard uint pathval uint installed uint hit uint inspected uint 12
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "unicode-skill"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "unicode-skill"
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/SKILL.md" call str 1 utf8 "---\nname: Étage\ndescription: Test skill\n---\nRemember the floor."
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/relai-skill.json" call str 1 utf8 "{\"tool_refs\":[],\"tool_drafts\":[]}"
+  set installed call t_invoke 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"install\",\"path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "project" p
+  set hit call t_tool 3 p call str 1 utf8 "skill.find" call decode 1 call str 1 utf8 "{\"query\":\"étage\",\"active\":true}"
+  set discard call t_equal 2 call key 2 call nth 2 hit 0 call str 1 utf8 "id" call key 2 installed call str 1 utf8 "id"
+  set discard call t_write 2 call str 1 utf8 "unicode-skill/SKILL.md" call str 1 utf8 "changed outside RelAI"
+  set inspected call t_invoke 2 call str 1 utf8 "skill" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"inspect\",\"id\":\"$0\"}" @build append 1 1 call arr 0 call key 2 installed call str 1 utf8 "id" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 inspected call str 1 utf8 "body" call str 1 utf8 "Remember the floor."
+  ret true

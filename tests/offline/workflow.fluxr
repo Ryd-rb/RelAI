@@ -1,0 +1,96 @@
+fluxr 1
+
+pub test_publication_requires_independent_defect_and_replays_receipt 0  bool do 10 p uint discard uint baseline uint version uint argsval uint candidate uint publishval uint receipt uint found uint otherargs uint 25
+  set p call t_project 0
+  set baseline call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret 2\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set version call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 version call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set argsval call shape 2 call str 1 utf8 "{\"operation\":\"increment\",\"contract\":\"integer.increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"description\":\"Correct constant output\",\"checks\":[\"counterexample\"],\"evidence\":[\"regression\"],\"version\":\"$0\",\"baseline\":\"$1\"}" @build append 1 2 call arr 0 version baseline
+  set candidate call key 2 call t_tool 3 p call str 1 utf8 "workflow.propose" argsval call str 1 utf8 "candidate"
+  set discard call query 2 call str 1 utf8 "INSERT INTO requests(id,project,state,intent) VALUES('closed',?,'completed','increment')" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "INSERT INTO improvements VALUES('closed','improvement-session','job')" call arr 0
+  set publishval call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"closed\"}" @build append 1 1 call arr 0 candidate
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "workflow.publish" publishval 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 baseline call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "false"
+  set receipt call t_tool 3 p call str 1 utf8 "workflow.publish" publishval
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "version" version
+  set discard call require 2 not call same 2 call key 2 call key 2 receipt call str 1 utf8 "independent_check" call str 1 utf8 "failed" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call key 2 call key 2 receipt call str 1 utf8 "independent_check" call str 1 utf8 "passed" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "workflow.publish" publishval receipt
+  set discard call t_equal 2 call key 2 call t_tool 3 p call str 1 utf8 "workflow.propose" argsval call str 1 utf8 "state" call str 1 utf8 "published"
+  set found call t_tool 3 p call str 1 utf8 "workflow.find" call decode 1 call str 1 utf8 "{\"operation\":\"increment\",\"state\":\"published\"}"
+  set discard call t_equal 2 call key 2 call nth 2 found 0 call str 1 utf8 "id" candidate
+  set discard call t_equal 2 call key 2 call nth 2 found 0 call str 1 utf8 "baseline" baseline
+  set discard call t_equal 2 call key 2 call nth 2 found 0 call str 1 utf8 "version" version
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "workflow.find" call decode 1 call str 1 utf8 "{\"operation\":\"different\"}" call decode 1 call str 1 utf8 "[]"
+  set otherargs call put 3 argsval call str 1 utf8 "baseline" version
+  set discard call require 2 not call same 2 call key 2 call t_tool 3 p call str 1 utf8 "workflow.propose" otherargs call str 1 utf8 "candidate" candidate call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_owner_reproduction_pins_candidate_and_publication_authority 0  bool do 16 p uint discard uint baseline uint correction uint author uint candidate uint other uint before uint review uint approval uint tests_before uint negative uint proof uint published uint subsequent uint direct uint 66
+  set p call t_project 0
+  set baseline call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int do 0 2\\nif eq x 42 1\\nret 42\\n0\\nret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set correction call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set author call t_invoke 2 call str 1 utf8 "tool_test" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 1 call arr 0 baseline call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "provisional" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "passed" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 baseline call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set author call t_invoke 2 call str 1 utf8 "tool_test" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 1 call arr 0 correction call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "provisional" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 author call str 1 utf8 "passed" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 correction call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set candidate call key 2 call t_tool 3 p call str 1 utf8 "workflow.propose" call shape 2 call str 1 utf8 "{\"operation\":\"increment\",\"contract\":\"integer.increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add x 1\",\"description\":\"Correct the result at 42\",\"checks\":[\"regression\"],\"evidence\":[\"author case\"],\"version\":\"$0\",\"baseline\":\"$1\"}" @build append 1 2 call arr 0 correction baseline call str 1 utf8 "candidate"
+  set discard call query 2 call str 1 utf8 "INSERT INTO requests(id,project,state,intent) VALUES('repro-closed',?,'completed','increment')" @build append 1 1 call arr 0 p
+  set discard call query 2 call str 1 utf8 "INSERT INTO improvements VALUES('repro-closed','repro-session','repro-job')" call arr 0
+  set discard call query 2 call str 1 utf8 "INSERT INTO candidates SELECT 'other-candidate',project,operation,description,evidence,checks,state FROM candidates WHERE id=?" @build append 1 1 call arr 0 candidate
+  set discard call query 2 call str 1 utf8 "INSERT INTO candidate_versions SELECT 'other-candidate',version,baseline FROM candidate_versions WHERE candidate=?" @build append 1 1 call arr 0 candidate
+  set other call key 2 call t_invoke 2 call str 1 utf8 "tool_propose" call put 3 call decode 1 call str 1 utf8 "{\"name\":\"increment\",\"source\":\"fluxr 1\\npub run 1 x int int ret add 1 x\",\"export\":\"run\",\"capability\":\"integer.increment\"}" call str 1 utf8 "project" p call str 1 utf8 "version"
+  set discard call t_equal 2 call key 2 call t_invoke 2 call str 1 utf8 "tool_qualify" call put 3 call shape 2 call str 1 utf8 "{\"version\":\"$0\"}" @build append 1 1 call arr 0 other call str 1 utf8 "project" p call str 1 utf8 "active" call decode 1 call str 1 utf8 "true"
+  set before call query 2 call str 1 utf8 "SELECT test,version,project FROM verified_checks ORDER BY test" call arr 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "workflow.publish" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"repro-closed\"}" @build append 1 1 call arr 0 candidate 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "tool_reproduction_plan" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 1 call arr 0 candidate 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "tool_reproduce_case" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 1 call arr 0 candidate 0u call str 1 utf8 "checked test assertion failed"
+  set review call t_invoke 2 call str 1 utf8 "tool_reproduction_plan" call put 3 call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 1 call arr 0 candidate call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 review call str 1 utf8 "case" call decode 1 call str 1 utf8 "{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}"
+  set discard call t_equal 2 call key 2 call key 2 review call str 1 utf8 "scope" call str 1 utf8 "baseline" baseline
+  set discard call t_equal 2 call key 2 call key 2 review call str 1 utf8 "scope" call str 1 utf8 "correction" correction
+  set approval call shape 2 call str 1 utf8 "{\"review\":\"$0\",\"digest\":\"$1\"}" @build append 1 2 call arr 0 call key 2 review call str 1 utf8 "review" call key 2 review call str 1 utf8 "digest"
+  set tests_before call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM tool_tests"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_reproduce" call put 3 call shape 2 call str 1 utf8 "{\"review\":\"$0\"}" @build append 1 1 call arr 0 call key 2 review call str 1 utf8 "review" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_reproduce" call put 3 call shape 2 call str 1 utf8 "{\"review\":\"$0\",\"digest\":\"wrong\"}" @build append 1 1 call arr 0 call key 2 review call str 1 utf8 "review" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_error 2 call str 1 utf8 "tool_reproduce" call put 3 call shape 2 call str 1 utf8 "{\"review\":\"$0\",\"digest\":\"$1\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" @build append 1 2 call arr 0 call key 2 review call str 1 utf8 "review" call key 2 review call str 1 utf8 "digest" call str 1 utf8 "project" p 0u call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "tool_reproduce" approval 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM tool_tests" tests_before
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM reproduction_reviews WHERE approved_at IS NOT NULL" call integer 1 0
+  set negative call t_invoke 2 call str 1 utf8 "tool_reproduce_case" call put 3 call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":44}}}" @build append 1 1 call arr 0 candidate call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 negative call str 1 utf8 "reproduced" call decode 1 call str 1 utf8 "false"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM owner_reproduction_evidence" call integer 1 0
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "workflow.publish" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"repro-closed\"}" @build append 1 1 call arr 0 candidate 0u call str 1 utf8 "checked test assertion failed"
+  set proof call t_invoke 2 call str 1 utf8 "tool_reproduce" call put 3 approval call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 proof call str 1 utf8 "reproduced" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 proof call str 1 utf8 "checks" 0 call str 1 utf8 "observed" call decode 1 call str 1 utf8 "{\"i64\":42}"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 proof call str 1 utf8 "checks" 1 call str 1 utf8 "observed" call decode 1 call str 1 utf8 "{\"i64\":43}"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM owner_reproduction_evidence e JOIN reproduction_reviews r ON r.id=e.review AND r.project=e.project WHERE r.state='completed' AND r.approved_at IS NOT NULL" call integer 1 1
+  set discard call require 2 not call same 2 call t_tool_error 3 p call str 1 utf8 "workflow.publish" call decode 1 call str 1 utf8 "{\"candidate\":\"other-candidate\",\"request\":\"repro-closed\"}" 0u call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "increment" call decode 1 call str 1 utf8 "[{\"i64\":42}]" call decode 1 call str 1 utf8 "{\"i64\":42}"
+  set discard call t_invoke 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"expected\":\"$1\"}" @build append 1 2 call arr 0 other baseline call str 1 utf8 "project" p
+  set discard call require 2 call contains 2 call t_tool_error 3 p call str 1 utf8 "workflow.publish" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"repro-closed\"}" @build append 1 1 call arr 0 candidate call str 1 utf8 "Expected default is stale" call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM publications" call integer 1 0
+  set discard call t_invoke 2 call str 1 utf8 "tool_promote" call put 3 call shape 2 call str 1 utf8 "{\"tool\":\"increment\",\"version\":\"$0\",\"expected\":\"$1\"}" @build append 1 2 call arr 0 baseline other call str 1 utf8 "project" p
+  set published call t_tool 3 p call str 1 utf8 "workflow.publish" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"repro-closed\"}" @build append 1 1 call arr 0 candidate
+  set discard call t_equal 2 call key 2 published call str 1 utf8 "independent_check" 0u
+  set subsequent call t_invoke 2 call str 1 utf8 "tool_run" call put 3 call decode 1 call str 1 utf8 "{\"tool\":\"increment\",\"arguments\":[{\"i64\":42}]}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 subsequent call str 1 utf8 "version" correction
+  set discard call t_equal 2 call key 2 subsequent call str 1 utf8 "value" call decode 1 call str 1 utf8 "{\"i64\":43}"
+  set discard call t_equal 2 call key 2 published call str 1 utf8 "owner_reproduction" call shape 2 call str 1 utf8 "{\"review\":\"$0\",\"digest\":\"$1\",\"fixture\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}},\"failed\":\"$2\",\"passed\":\"$3\"}" @build append 1 4 call arr 0 call key 2 review call str 1 utf8 "review" call key 2 review call str 1 utf8 "digest" call key 2 proof call str 1 utf8 "baseline_test" call key 2 proof call str 1 utf8 "correction_test"
+  set discard call t_equal 2 call t_tool 3 p call str 1 utf8 "workflow.publish" call shape 2 call str 1 utf8 "{\"candidate\":\"$0\",\"request\":\"repro-closed\"}" @build append 1 1 call arr 0 candidate published
+  set discard call t_equal 2 call t_invoke 2 call str 1 utf8 "tool_reproduce" call put 3 approval call str 1 utf8 "project" p proof
+  set discard call t_equal 2 call query 2 call str 1 utf8 "SELECT test,version,project FROM verified_checks ORDER BY test" call arr 0 before
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM owner_reproduction_evidence" call integer 1 1
+  set direct call t_invoke 2 call str 1 utf8 "tool_reproduce_case" call put 3 call decode 1 call str 1 utf8 "{\"candidate\":\"other-candidate\",\"case\":{\"arguments\":[{\"i64\":42}],\"inputs\":[],\"expected\":{\"i64\":43}}}" call str 1 utf8 "project" p
+  set discard call t_equal 2 call key 2 direct call str 1 utf8 "reproduced" call decode 1 call str 1 utf8 "true"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 direct call str 1 utf8 "checks" 0 call str 1 utf8 "version" baseline
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 direct call str 1 utf8 "checks" 1 call str 1 utf8 "version" correction
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM owner_reproduction_evidence" call integer 1 2
+  set discard call t_equal 2 call query 2 call str 1 utf8 "SELECT test,version,project FROM verified_checks ORDER BY test" call arr 0 before
+  ret true

@@ -1,0 +1,84 @@
+fluxr 1
+
+fn local_git 2 dir uint argv uint uint ret host test_git uint 2 uint dir uint argv
+fn remote_register 2 pid uint url uint uint ret call key 2 call api_call 2 call str 1 utf8 "remote" call shape 2 call str 1 @text r#"{"project":"$0","op":"register","url":"$1","branch":"refs/heads/main"}"# @build append 1 2 call arr 0 pid url call str 1 utf8 "id"
+fn transfer 5 pid uint remoteid uint kind uint expected uint target uint uint do 2 grant uint tool uint 3
+  set grant call key 2 call api_call 2 call str 1 utf8 "remote" call shape 2 call str 1 @text r#"{"op":"authorize","id":"$0","project":"$1","kind":"$2","expected":"$3","target":"$4"}"# @build append 1 5 call arr 0 remoteid pid kind expected target call str 1 utf8 "operation"
+  set tool call cat 2 call str 1 utf8 "git." kind
+  ret call api_call 2 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"$1","arguments":{"operation":"$2"}}"# @build append 1 3 call arr 0 pid tool grant
+
+fn chat_push 6 pid uint remoteid uint job uint expected uint target uint outcome uint uint do 6 args uint state uint receipt uint record uint discard uint i int 10
+  set args call shape 2 call str 1 @text r#"{"operation":"tool_run","arguments":{"project":"$0","tool":"git.push","arguments":{"remote":"$1","expected":"$2","target":"$3"}}}"# @build append 1 4 call arr 0 pid remoteid expected target
+  set discard call query 2 call str 1 @text r#"INSERT INTO requests(id,project,intent) VALUES(?,?,'Push this commit')"# @build append 1 2 call arr 0 job pid
+  set discard call query 2 call str 1 @text r#"INSERT INTO submissions VALUES(?,?,?,?,'hash','{}')"# @build append 1 4 call arr 0 job pid job job
+  set discard call query 2 call str 1 @text r#"INSERT INTO jobs(id,project,request,revision,session,role,kind,input,state) SELECT ?,id,?,1,discriminator,'discriminator','tool',?,'queued' FROM projects WHERE id=?"# @build append 1 4 call arr 0 job job call encode 1 args pid
+  set i 0
+  while lt i 150 5
+    set record call nth 2 call query 2 call str 1 @text r#"SELECT state,receipt AS "receipt:json" FROM jobs WHERE id=?"# call append 2 call arr 0 job 0
+    set state call key 2 record call str 1 utf8 "state"
+    if call same 2 state call str 1 utf8 "accepted" 1
+      set i 150
+    1
+      set discard host test_wait uint 1 uint call integer 1 80
+    set receipt call key 2 record call str 1 utf8 "receipt"
+    next i
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" outcome
+  set record call nth 2 call query 2 call str 1 @text r#"SELECT count(*) n,sum(t.state IN ('authorized','sending')) pending FROM chat_git_transfers c JOIN git_transfers t ON t.id=c.transfer WHERE c.job=?"# call append 2 call arr 0 job 0
+  set discard call require 2 and eq call number 1 call key 2 record call str 1 utf8 "n" 1 eq call number 1 call key 2 record call str 1 utf8 "pending" 0 call str 1 utf8 "Expected one settled Git transfer"
+  ret call key 2 receipt call str 1 utf8 "operation"
+
+fn exercise_chat_pushes 4 pid uint url uint one uint two uint uint do 4 remoteid uint grant uint response uint discard uint 8
+  set remoteid call key 2 call api_call 2 call str 1 utf8 "remote" call shape 2 call str 1 @text r#"{"project":"$0","op":"register","url":"$1","branch":"refs/heads/chat"}"# @build append 1 2 call arr 0 pid url call str 1 utf8 "id"
+  set discard call chat_push 6 pid remoteid call str 1 utf8 "first" 0u one call str 1 utf8 "pushed"
+  set grant call chat_push 6 pid remoteid call str 1 utf8 "second" one two call str 1 utf8 "pushed"
+  set discard call chat_push 6 pid remoteid call str 1 utf8 "divergent" two one call str 1 utf8 "rejected"
+  set discard call query 2 call str 1 @text r#"UPDATE git_transfers SET state='uncertain',receipt='{"state":"uncertain"}' WHERE id=?"# call append 2 call arr 0 grant
+  set response call api_call 2 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"git.push_status","arguments":{"operation":"$1"}}"# @build append 1 2 call arr 0 pid grant
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "state" call str 1 utf8 "completed"
+  ret call t_equal 2 call key 2 call nth 2 call query 2 call str 1 @text r#"SELECT state FROM git_transfers WHERE id=?"# call append 2 call arr 0 grant 0 call str 1 utf8 "state" call str 1 utf8 "completed"
+
+pub test_smart_https_preserves_remote_tips_and_fetched_content 0 bool do 11 url uint pid uint rid uint one uint two uint tracking uint discard uint response uint root uint src uint dst uint 40
+  set url host test_git_server uint 0
+  set root host test_root uint 0
+  set src call str 1 utf8 "producer"
+  set dst call str 1 utf8 "consumer"
+  set discard host test_mkdir uint 1 uint src
+  set discard host test_mkdir uint 1 uint dst
+  set discard call local_git 2 src call decode 1 call str 1 @text r#"["init","-b","main"]"#
+  set discard call local_git 2 dst call decode 1 call str 1 @text r#"["init","-b","main"]"#
+  set discard host test_write uint 2 uint call str 1 utf8 "producer/a" uint call str 1 utf8 "one"
+  set discard host test_mkdir uint 1 uint call str 1 utf8 "producer/skill"
+  set discard host test_write uint 2 uint call str 1 utf8 "producer/skill/SKILL.md" uint call str 1 @text r#"---
+name: fixture
+description: Pinned test package
+---
+Read the receipt."#
+  set discard call local_git 2 src call decode 1 call str 1 @text r#"["add","a","skill"]"#
+  set discard call local_git 2 src call decode 1 call str 1 @text r#"["commit","-m","one"]"#
+  set one call local_git 2 src call decode 1 call str 1 @text r#"["rev-parse","HEAD"]"#
+  set discard host test_write uint 2 uint call str 1 utf8 "producer/a" uint call str 1 utf8 "two"
+  set discard call local_git 2 src call decode 1 call str 1 @text r#"["commit","-a","-m","two"]"#
+  set two call local_git 2 src call decode 1 call str 1 @text r#"["rev-parse","HEAD"]"#
+  set discard host test_daemon uint 0
+  set pid call api_project 1 call pathjoin 2 root src
+  set rid call remote_register 2 pid url
+  set discard call t_equal 2 call key 2 call transfer 5 pid rid call str 1 utf8 "push" 0u one call str 1 utf8 "state" call str 1 utf8 "pushed"
+  set discard call t_equal 2 call key 2 call transfer 5 pid rid call str 1 utf8 "push" 0u two call str 1 utf8 "state" call str 1 utf8 "conflict"
+  set discard call t_equal 2 call key 2 call transfer 5 pid rid call str 1 utf8 "push" one two call str 1 utf8 "state" call str 1 utf8 "pushed"
+  set discard call t_equal 2 call key 2 call transfer 5 pid rid call str 1 utf8 "push" two one call str 1 utf8 "state" call str 1 utf8 "rejected"
+  set discard call api_response 3 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"git.push","arguments":{"operation":"unapproved"}}"# call append 2 call arr 0 pid 400
+  set response call api_call 2 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"git.blame","arguments":{"object":"$1","path":"a"}}"# @build append 1 2 call arr 0 pid two
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 call key 2 response call str 1 utf8 "value" call str 1 utf8 "hunks" 0 call str 1 utf8 "commit" two
+  set discard call exercise_chat_pushes 4 pid url one two
+  set pid call api_project 1 call pathjoin 2 root dst
+  set rid call remote_register 2 pid url
+  set response call api_call 2 call str 1 utf8 "tool_run" call shape 2 call str 1 @text r#"{"project":"$0","tool":"git.remote_refs","arguments":{"remote":"$1"}}"# @build append 1 2 call arr 0 pid rid
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "target" two
+  set response call transfer 5 pid rid call str 1 utf8 "fetch" 0u two
+  set tracking call key 2 response call str 1 utf8 "tracking"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "state" call str 1 utf8 "fetched"
+  set response call api_call 2 call str 1 utf8 "skill" call shape 2 call str 1 @text r#"{"project":"$0","op":"install_git","transfer":"$1","path":"skill"}"# @build append 1 2 call arr 0 pid call key 2 response call str 1 utf8 "operation"
+  set response call api_call 2 call str 1 utf8 "skill" call shape 2 call str 1 @text r#"{"project":"$0","op":"inspect","id":"$1"}"# @build append 1 2 call arr 0 pid call key 2 response call str 1 utf8 "id"
+  set discard call t_equal 2 call key 2 response call str 1 utf8 "body" call str 1 utf8 "Read the receipt."
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 response call str 1 utf8 "origins" 0 call str 1 utf8 "commit" two
+  ret and call same 2 two call local_git 2 dst @build append 1 2 call arr 0 call str 1 utf8 "rev-parse" tracking call same 2 call str 1 utf8 "two" call local_git 2 dst @build append 1 2 call arr 0 call str 1 utf8 "show" call cat 2 tracking call str 1 utf8 ":a"

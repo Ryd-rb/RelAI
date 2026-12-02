@@ -1,0 +1,231 @@
+fluxr 1
+
+pub test_sibling_reads_resume_once_with_all_sealed_receipts 0  bool do 18 p uint discard uint first uint question uint sourceval uint assignment uint rowsval uint recipient uint localval uint receipt uint jobsval uint receiptsval uint i uint recorded uint continuation uint delivery uint entriesval uint entryval uint 26
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set first call t_next 0
+  set discard call t_respond 3 first call decode 1 call str 1 utf8 "[{\"type\":\"ASK\",\"summary\":\"Check the context.\",\"question\":\"Do you have a handoff?\",\"work\":\"Read project evidence\",\"choices\":[\"Yes\",\"No\"]}]" call str 1 utf8 "wait_for"
+  set question call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT id FROM questions" call arr 0 0 call str 1 utf8 "id"
+  set sourceval call t_answer 4 p question call str 1 utf8 "No" call str 1 utf8 "reply"
+  set assignment call key 2 call t_turn 1 sourceval call str 1 utf8 "delivery"
+  set discard call t_equal 2 call key 2 call key 2 assignment call str 1 utf8 "reply_context" call str 1 utf8 "question" call str 1 utf8 "Do you have a handoff?"
+  set discard call t_respond 3 sourceval @build append 1 4 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.search\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\",\\\"query\\\":\\\"Alpha\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"tool.find\",\"arguments_json\":\"{\\\"query\\\":\\\"fs.read\\\"}\"}" call str 1 utf8 "wait_for"
+  set jobsval call arr 0
+  set receiptsval call arr 0
+  set i call integer 1 0
+  while lt call number 1 i 4 11
+    set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+    set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+    set discard call t_done 2 localval receipt
+    set discard call t_done 2 localval call decode 1 call str 1 utf8 "{\"error\":\"duplicate completion must not replace evidence\"}"
+    set recorded call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT receipt AS \"receipt:json\" FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 localval call str 1 utf8 "job" 0 call str 1 utf8 "receipt"
+    set discard call t_equal 2 recorded receipt
+    set jobsval call append 2 jobsval localval
+    set receiptsval call append 2 receiptsval receipt
+    if eq call number 1 i 3 1
+      set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 1
+    1
+      set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+    if eq call number 1 i 0 1
+      set discard call t_restart 0
+    0
+    set i call integer 1 add call number 1 i 1
+  set continuation call t_next 0
+  set delivery call key 2 call t_turn 1 continuation call str 1 utf8 "delivery"
+  set discard call t_equal 2 call key 2 delivery call str 1 utf8 "tool_batch_source" call key 2 sourceval call str 1 utf8 "job"
+  set discard call t_equal 2 call key 2 delivery call str 1 utf8 "original_assignment" assignment
+  set discard call t_equal 2 call key 2 delivery call str 1 utf8 "tool_receipt" 0u
+  set entriesval call key 2 delivery call str 1 utf8 "tool_receipts"
+  set discard call require 2 eq call size 1 entriesval 4 call str 1 utf8 "checked test assertion failed"
+  set i call integer 1 0
+  while lt call number 1 i 4 6
+    set entryval call nth 2 entriesval call number 1 i
+    set localval call nth 2 jobsval call number 1 i
+    set discard call t_equal 2 call key 2 entryval call str 1 utf8 "job" call key 2 localval call str 1 utf8 "job"
+    set discard call t_equal 2 call key 2 entryval call str 1 utf8 "receipt" call nth 2 receiptsval call number 1 i
+    set discard call t_done 2 localval call nth 2 receiptsval call number 1 i
+    set i call integer 1 add call number 1 i 1
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 1
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM attempts" call integer 1 4
+  ret true
+
+pub test_late_completions_after_stop 0  bool do 7 p uint discard uint submission uint sourceval uint localval uint receipt uint late uint 14
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set submission call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set sourceval call t_next 0
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call str 1 utf8 "wait_for"
+  set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_done 2 localval receipt
+  set late call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 late call str 1 utf8 "local" call key 2 late call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "control" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"stop\",\"request\":\"$0\"}" @build append 1 1 call arr 0 call key 2 submission call str 1 utf8 "request" call str 1 utf8 "project" p
+  set discard call t_done 2 late receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  ret true
+
+pub test_late_completions_after_revision 0  bool do 7 p uint discard uint submission uint sourceval uint localval uint receipt uint late uint 14
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set submission call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set sourceval call t_next 0
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call str 1 utf8 "wait_for"
+  set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_done 2 localval receipt
+  set late call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 late call str 1 utf8 "local" call key 2 late call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call shape 2 call str 1 utf8 "{\"key\":\"revision\",\"steer\":\"$0\",\"text\":\"New scope\"}" @build append 1 1 call arr 0 call key 2 submission call str 1 utf8 "request" call str 1 utf8 "project" p
+  set discard call t_done 2 late receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  ret true
+
+pub test_retries_and_replacements_require_current_execution 0  bool do 11 p uint discard uint sourceval uint old uint stale uint current uint receipt uint superseded uint replacement uint followup uint delivery uint 34
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set sourceval call t_next 0
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call str 1 utf8 "wait_for"
+  set old call t_invoke 2 call str 1 utf8 "poll" 0u
+  set stale call t_invoke 2 call key 2 old call str 1 utf8 "local" call key 2 old call str 1 utf8 "arguments"
+  set discard call t_restart 0
+  set discard call t_done 2 old stale
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  set discard call t_invoke 2 call str 1 utf8 "control" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"retry\",\"job\":\"$0\"}" @build append 1 1 call arr 0 call key 2 old call str 1 utf8 "job" call str 1 utf8 "project" p
+  set current call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call t_equal 2 call key 2 current call str 1 utf8 "job" call key 2 old call str 1 utf8 "job"
+  set discard call require 2 not call same 2 call key 2 current call str 1 utf8 "state" call key 2 old call str 1 utf8 "state" call str 1 utf8 "checked test assertion failed"
+  set discard call t_done 2 old stale
+  set discard call t_equal 2 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT state FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 current call str 1 utf8 "job" 0 call str 1 utf8 "state" call str 1 utf8 "executing"
+  set receipt call t_invoke 2 call key 2 current call str 1 utf8 "local" call key 2 current call str 1 utf8 "arguments"
+  set discard call t_done 2 current receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  set superseded call t_invoke 2 call str 1 utf8 "poll" 0u
+  set stale call t_invoke 2 call key 2 superseded call str 1 utf8 "local" call key 2 superseded call str 1 utf8 "arguments"
+  set discard call t_restart 0
+  set discard call t_invoke 2 call str 1 utf8 "control" call put 3 call shape 2 call str 1 utf8 "{\"op\":\"replace\",\"job\":\"$0\"}" @build append 1 1 call arr 0 call key 2 superseded call str 1 utf8 "job" call str 1 utf8 "project" p
+  set discard call t_done 2 superseded stale
+  set replacement call t_invoke 2 call str 1 utf8 "poll" 0u
+  set discard call require 2 not call same 2 call key 2 replacement call str 1 utf8 "job" call key 2 superseded call str 1 utf8 "job" call str 1 utf8 "checked test assertion failed"
+  set receipt call t_invoke 2 call key 2 replacement call str 1 utf8 "local" call key 2 replacement call str 1 utf8 "arguments"
+  set discard call t_done 2 replacement receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 1
+  set followup call t_next 0
+  set delivery call key 2 call t_turn 1 followup call str 1 utf8 "delivery"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 delivery call str 1 utf8 "tool_receipts" 1 call str 1 utf8 "job" call key 2 replacement call str 1 utf8 "job"
+  set discard call t_equal 2 call key 2 call nth 2 call key 2 delivery call str 1 utf8 "tool_receipts" 1 call str 1 utf8 "receipt" receipt
+  ret true
+
+pub test_two_effect_status_reads_return_one_final_without_applying 0  bool do 11 p uint discard uint firstprop uint secondprop uint requestval uint sourceval uint localval uint receipt uint resumed uint delivery uint entriesval uint 28
+  set p call t_project 0
+  set firstprop call t_invoke 2 call str 1 utf8 "effect_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"fs.mkdir\",\"path\":\"$0\",\"expected\":{\"kind\":\"absent\"}}" @build append 1 1 call arr 0 call pathjoin 2 host test_root uint 0 call str 1 utf8 "first" call str 1 utf8 "project" p
+  set secondprop call t_invoke 2 call str 1 utf8 "effect_propose" call put 3 call shape 2 call str 1 utf8 "{\"operation\":\"fs.mkdir\",\"path\":\"$0\",\"expected\":{\"kind\":\"absent\"}}" @build append 1 1 call arr 0 call pathjoin 2 host test_root uint 0 call str 1 utf8 "second" call str 1 utf8 "project" p
+  set requestval call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Check both proposals.\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set sourceval call t_next 0
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Check effect.\",\"tool\":\"effect.status\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 call shape 2 call str 1 utf8 "{\"effect\":\"$0\"}" @build append 1 1 call arr 0 call key 2 firstprop call str 1 utf8 "effect" call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Check effect.\",\"tool\":\"effect.status\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 call shape 2 call str 1 utf8 "{\"effect\":\"$0\"}" @build append 1 1 call arr 0 call key 2 secondprop call str 1 utf8 "effect" call str 1 utf8 "wait_for"
+  set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "id" call key 2 firstprop call str 1 utf8 "effect"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "planned"
+  set discard call t_done 2 localval receipt
+  set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "id" call key 2 secondprop call str 1 utf8 "effect"
+  set discard call t_equal 2 call key 2 receipt call str 1 utf8 "state" call str 1 utf8 "planned"
+  set discard call t_done 2 localval receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 1
+  set resumed call t_next 0
+  set delivery call key 2 call t_turn 1 resumed call str 1 utf8 "delivery"
+  set entriesval call key 2 delivery call str 1 utf8 "tool_receipts"
+  set discard call require 2 eq call size 1 entriesval 2 call str 1 utf8 "checked test assertion failed"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 entriesval 0 call str 1 utf8 "receipt" call str 1 utf8 "id" call key 2 firstprop call str 1 utf8 "effect"
+  set discard call t_equal 2 call key 2 call key 2 call nth 2 entriesval 1 call str 1 utf8 "receipt" call str 1 utf8 "id" call key 2 secondprop call str 1 utf8 "effect"
+  set discard call t_respond 3 resumed @build append 1 1 call arr 0 call t_result 2 call str 1 utf8 "final" call str 1 utf8 "Both proposals await approval." call str 1 utf8 "complete_when"
+  set discard call t_equal 2 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT state FROM requests WHERE id=?" @build append 1 1 call arr 0 call key 2 requestval call str 1 utf8 "request" 0 call str 1 utf8 "state" call str 1 utf8 "completed"
+  set discard call require 2 not call directory_available 1 call pathjoin 2 host test_root uint 0 call str 1 utf8 "first" call str 1 utf8 "checked test assertion failed"
+  set discard call require 2 not call directory_available 1 call pathjoin 2 host test_root uint 0 call str 1 utf8 "second" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_legacy_split_upgrade_never_redelivers_first_receipt 0  bool do 10 p uint discard uint sourceval uint assignment uint first uint second uint receipt uint actionval uint legacy uint retained uint 22
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set sourceval call t_next 0
+  set assignment call key 2 call t_turn 1 sourceval call str 1 utf8 "delivery"
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call str 1 utf8 "wait_for"
+  set first call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 first call str 1 utf8 "local" call key 2 first call str 1 utf8 "arguments"
+  set discard call t_done 2 first receipt
+  set actionval call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT input->>'$.action' AS action FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 first call str 1 utf8 "job" 0 call str 1 utf8 "action"
+  set legacy call shape 2 call str 1 utf8 "{\"tool_receipt\":\"$0\",\"action\":\"$1\",\"original_assignment\":\"$2\"}" @build append 1 3 call arr 0 receipt actionval assignment
+  set discard call query 2 call str 1 utf8 "INSERT INTO jobs(id,project,request,revision,session,role,kind,input) SELECT 'legacy-message',project,request,revision,session,role,'message',? FROM jobs WHERE id=?" @build append 1 2 call arr 0 call encode 1 legacy call key 2 first call str 1 utf8 "job"
+  set discard call t_restart 0
+  set second call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 second call str 1 utf8 "local" call key 2 second call str 1 utf8 "arguments"
+  set discard call t_done 2 second receipt
+  set discard call t_done 2 first call decode 1 call str 1 utf8 "{\"error\":\"duplicate\"}"
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE kind='message' AND input->'$.tool_receipt' IS NOT NULL" call integer 1 2
+  set retained call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT input AS \"input:json\" FROM jobs WHERE id='legacy-message'" call arr 0 0 call str 1 utf8 "input"
+  set discard call t_equal 2 retained legacy
+  ret true
+
+pub test_selected_external_read_rechecks_grant_before_delivery 0  bool do 10 p uint discard uint pathval uint submission uint grantval uint sourceval uint internal uint external uint receipt uint rowsval uint 26
+  set p call t_project 0
+  set discard call t_mkdir 1 call str 1 utf8 "workspace"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "workspace"
+  set p call key 2 call t_invoke 2 call str 1 utf8 "open_project" call shape 2 call str 1 utf8 "{\"root\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "id"
+  set discard call t_write 2 call str 1 utf8 "workspace/readme.txt" call str 1 utf8 "Alpha project evidence."
+  set discard call t_write 2 call str 1 utf8 "external.txt" call str 1 utf8 "private external evidence"
+  set pathval call pathjoin 2 host test_root uint 0 call str 1 utf8 "external.txt"
+  set submission call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set grantval call put 3 call shape 2 call str 1 utf8 "{\"request\":\"$0\",\"revision\":1,\"op\":\"allow\",\"host_path\":\"$1\"}" @build append 1 2 call arr 0 call key 2 submission call str 1 utf8 "request" pathval call str 1 utf8 "project" p
+  set discard call t_invoke 2 call str 1 utf8 "source_access" grantval
+  set sourceval call t_next 0
+  set discard call t_respond 3 sourceval @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call shape 2 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read selected evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"$0\"}" @build append 1 1 call arr 0 call encode 1 call shape 2 call str 1 utf8 "{\"host_path\":\"$0\"}" @build append 1 1 call arr 0 pathval call str 1 utf8 "wait_for"
+  set internal call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 internal call str 1 utf8 "local" call key 2 internal call str 1 utf8 "arguments"
+  set discard call t_done 2 internal receipt
+  set discard call t_equal 2 call t_batch_count 1 sourceval call integer 1 0
+  set external call t_invoke 2 call str 1 utf8 "poll" 0u
+  set receipt call t_invoke 2 call key 2 external call str 1 utf8 "local" call key 2 external call str 1 utf8 "arguments"
+  set discard call t_invoke 2 call str 1 utf8 "source_access" call put 3 grantval call str 1 utf8 "op" call str 1 utf8 "revoke"
+  set discard call t_done 2 external receipt
+  set discard call t_equal 2 call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT state FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 external call str 1 utf8 "job" 0 call str 1 utf8 "state" call str 1 utf8 "held"
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM selected_sources" call integer 1 0
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs WHERE kind='message' AND input->'$.tool_receipt' IS NOT NULL" call integer 1 1
+  set rowsval call query 2 call str 1 utf8 "SELECT input FROM jobs WHERE kind='message' AND input->'$.tool_receipt' IS NOT NULL" call arr 0
+  set discard call require 2 not call contains 2 call encode 1 rowsval call str 1 utf8 "private external evidence" call str 1 utf8 "checked test assertion failed"
+  ret true
+
+pub test_different_foreground_sessions_release_only_own_receipts 0  bool do 10 p uint discard uint intake uint first uint second uint firstsession uint secondsession uint localval uint receipt uint i uint 16
+  set p call t_project 0
+  set discard call t_write 2 call str 1 utf8 "readme.txt" call str 1 utf8 "Alpha project evidence."
+  set discard call t_invoke 2 call str 1 utf8 "submit" call put 3 call decode 1 call str 1 utf8 "{\"key\":\"first\",\"text\":\"Read\",\"attachments\":[]}" call str 1 utf8 "project" p
+  set intake call t_next 0
+  set discard call t_respond 3 intake @build append 1 2 call arr 0 call t_task 2 call str 1 utf8 "Inspect files" call arr 0 call t_task 2 call str 1 utf8 "Search files" call arr 0 call str 1 utf8 "wait_for"
+  set first call t_next 0
+  set discard call t_respond 3 first @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.list\",\"arguments_json\":\"{\\\"path\\\":\\\"\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.read\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\"}\"}" call str 1 utf8 "wait_for"
+  set second call t_next 0
+  set discard call t_respond 3 second @build append 1 2 call arr 0 call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"fs.search\",\"arguments_json\":\"{\\\"path\\\":\\\"readme.txt\\\",\\\"query\\\":\\\"Alpha\\\"}\"}" call decode 1 call str 1 utf8 "{\"type\":\"RUN_TOOL\",\"summary\":\"Read project evidence.\",\"tool\":\"tool.find\",\"arguments_json\":\"{\\\"query\\\":\\\"fs.read\\\"}\"}" call str 1 utf8 "wait_for"
+  set firstsession call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT session FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 first call str 1 utf8 "job" 0 call str 1 utf8 "session"
+  set secondsession call key 2 call nth 2 call query 2 call str 1 utf8 "SELECT session FROM jobs WHERE id=?" @build append 1 1 call arr 0 call key 2 second call str 1 utf8 "job" 0 call str 1 utf8 "session"
+  set discard call require 2 not call same 2 firstsession secondsession call str 1 utf8 "checked test assertion failed"
+  set i call integer 1 0
+  while lt call number 1 i 4 6
+    set localval call t_invoke 2 call str 1 utf8 "poll" 0u
+    set receipt call t_invoke 2 call key 2 localval call str 1 utf8 "local" call key 2 localval call str 1 utf8 "arguments"
+    set discard call t_done 2 localval receipt
+    if le 1 call number 1 i 1
+      set discard call t_equal 2 call t_batch_count 1 first call integer 1 1
+    1
+      set discard call t_equal 2 call t_batch_count 1 first call integer 1 0
+    if eq call number 1 i 3 1
+      set discard call t_equal 2 call t_batch_count 1 second call integer 1 1
+    1
+      set discard call t_equal 2 call t_batch_count 1 second call integer 1 0
+    set i call integer 1 add call number 1 i 1
+  set discard call t_equal 2 call t_count 1 call str 1 utf8 "SELECT count(*) AS n FROM jobs message JOIN json_each(message.input,'$.tool_receipts') entry JOIN jobs local ON local.id=entry.value->>'$.job' WHERE message.input->>'$.tool_batch_source' IS NOT NULL AND local.input->>'$.source' != message.input->>'$.tool_batch_source'" call integer 1 0
+  ret true

@@ -24,7 +24,7 @@ fn ui_header 3 state uint view uint pid uint uint do 4 name uint titleval uint p
     set discard call ui_label 4 call str 1 utf8 "page/title" call str 1 utf8 "heading" titleval call shape 2 call str 1 utf8 "{\"role\":\"title\",\"area\":\"header\"}" call arr 0
   ret 0u
 
-fn ui_open_form 3 state uint pid uint spec uint uint do 5 scope uint draft uint rowval uint pick uint discard uint 7
+fn ui_open_form 3 state uint pid uint spec uint uint do 5 scope uint draft uint rowval uint pick uint discard uint 8
   set scope call ui_form_key 2 pid spec
   set draft call key 2 call key 2 state call str 1 utf8 "drafts" scope
   set rowval call cat 2 call cat 2 scope call str 1 utf8 "/" call str 1 utf8 "actions"
@@ -39,6 +39,7 @@ fn ui_open_form 3 state uint pid uint spec uint uint do 5 scope uint draft uint 
   if not call same 2 call key 2 state call str 1 utf8 "openReturn" 0u 1
     set discard call ui_emit 1 call shape 2 call str 1 utf8 "{\"id\":\"$0\",\"kind\":\"button\",\"label\":\"Back\",\"role\":\"quiet\",\"width\":84,\"event\":{\"action\":\"open_back\"}}" call append 2 call arr 0 call cat 2 scope call str 1 utf8 "/back"
   0
+  set discard call ui_label 4 call cat 2 scope call str 1 utf8 "/controls" call str 1 utf8 "label" call str 1 utf8 "Use the D-pad to move focus and change choices. A activates the focused control. B focuses the message. LB and RB scroll." call shape 2 call str 1 utf8 "{\"role\":\"muted\"}" call arr 0
   ret scope
 
 fn ui_dock_button 2 state uint base uint uint do 2 labelval uint discard uint 4

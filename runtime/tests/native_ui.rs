@@ -598,6 +598,13 @@ fn cancelling_first_run_project_selection_keeps_welcome_and_the_manual_path() {
 fn welcome_opens_a_picked_project_and_workspace_identifies_the_current_view() {
     let mut ui = Desktop::empty();
     assert_eq!(ui.frame["theme"], "dark");
+    assert_eq!(ui.frame["touch_targets"], true);
+    assert_eq!(ui.frame["gamepad"], true);
+    assert!(ui.controls().iter().any(|c| {
+        c["label"]
+            .as_str()
+            .is_some_and(|label| label.starts_with("Use the D-pad"))
+    }));
     assert_eq!(ui.frame["layout"], "welcome");
     assert_eq!(ui.control("Open a project", "heading")["role"], "title");
     let choose = ui.control("Choose folder…", "button");
@@ -622,6 +629,8 @@ fn welcome_opens_a_picked_project_and_workspace_identifies_the_current_view() {
         .unwrap();
     ui.apply(selected);
     assert_eq!(ui.frame["layout"], "conversation");
+    assert_eq!(ui.frame["touch_targets"], true);
+    assert_eq!(ui.frame["gamepad"], true);
     assert_eq!(ui.control("Relay", "button")["role"], "selected");
     assert_eq!(ui.control("project", "button")["role"], "selected");
     assert_eq!(ui.control("project", "button")["side"], true);

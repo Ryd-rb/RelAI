@@ -141,6 +141,12 @@ struct Selection {
 }
 #[derive(Debug, Deserialize)]
 struct Frame {
+    /// Opt in to larger native controls and compact handheld spacing.
+    #[serde(default)]
+    touch_targets: bool,
+    /// Opt in to foreground-only XInput navigation.
+    #[serde(default)]
+    gamepad: bool,
     #[serde(default)]
     theme: Theme,
     #[serde(default)]

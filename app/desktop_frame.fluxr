@@ -214,4 +214,4 @@ pub desktop_frame 1 arg uint uint do 21 chunks uint section uint pane uint state
   if call same 2 layoutval call str 1 utf8 "conversation" 1
     set extra call shape 2 call str 1 utf8 "{\"composer\":\"$0\",\"conversation\":\"$1\",\"follow_tail\":\"$2\"}" call append 2 call append 2 call append 2 call arr 0 composer conversation followval
   0
-  ret call ui_merge 2 call shape 2 call str 1 utf8 "{\"title\":\"RelAI\",\"theme\":\"dark\",\"layout\":\"$3\",\"controls\":\"$0\",\"default\":\"$1\",\"drop\":\"$2\"}" call append 2 call append 2 call append 2 call append 2 call arr 0 call workspace_controls 2 chunks section defaultval dropval layoutval extra
+  ret call ui_merge 2 call shape 2 call str 1 utf8 "{\"title\":\"RelAI\",\"theme\":\"dark\",\"touch_targets\":true,\"gamepad\":true,\"layout\":\"$3\",\"controls\":\"$0\",\"default\":\"$1\",\"drop\":\"$2\"}" call append 2 call append 2 call append 2 call append 2 call arr 0 call workspace_controls 2 chunks section defaultval dropval layoutval extra
